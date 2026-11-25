@@ -116,7 +116,8 @@ const PERMISOS_POR_ROL: Record<RolCodigo, readonly Permiso[]> = {
     PERMISOS.GestionarDelegados,
     PERMISOS.RecibirEntregaEtte,
   ],
-  // El coordinador solo consulta: revisa y firma en la sesión del responsable.
+  // El coordinador consulta su CC y firma el lado ETTE desde su cuenta o en la
+  // sesión del responsable (la firma no depende de un permiso: la decide el backend).
   [ROLES.DelegadoEtte]: [
     PERMISOS.AccederPlataforma,
     PERMISOS.VerAnexos,

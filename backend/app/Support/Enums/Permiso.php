@@ -141,10 +141,11 @@ enum Permiso: string
             ],
             // Titular ETTE (comité): seguimiento institucional (ámbito global),
             // gestión de los coordinadores, recepción final y firma del Anexo 01.
-            // En suplencia del coordinador firma los anexos de un CC en la sesión
-            // del responsable, con su certificado (D-04; ver CoordinacionEtte).
-            // Las firmas de los CC no dependen de un permiso: las opera el
-            // responsable y el certificado identifica al firmante.
+            // En suplencia del coordinador firma los anexos de un CC desde su
+            // cuenta o en la sesión del responsable, con su certificado (D-04;
+            // ver CoordinacionEtte). Las firmas de los CC no dependen de un
+            // permiso: las decide FirmantesDocumento y el certificado identifica
+            // al firmante.
             Rol::ETTE => [
                 self::AccederPlataforma,
                 self::VerAnexos,
@@ -154,8 +155,8 @@ enum Permiso: string
                 self::RecibirEntregaEtte,
             ],
             // Coordinador ETTE: consulta los CC que tiene asignados (ámbito
-            // exacto por asignación). Revisa y firma presencialmente en la
-            // sesión del responsable del CC; desde su cuenta no opera.
+            // exacto por asignación). Firma el lado ETTE desde su cuenta o
+            // presencialmente en la sesión del responsable del CC.
             Rol::DELEGADO_ETTE => [
                 self::AccederPlataforma,
                 self::VerAnexos,

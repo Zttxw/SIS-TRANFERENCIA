@@ -15,8 +15,8 @@ use Illuminate\Support\Collection;
 /**
  * Quién actúa por el lado ETTE de un centro de costo (D-04).
  *
- * El coordinador ETTE asignado revisa y firma presencialmente en la sesión del
- * responsable del CC. Si está ausente, el responsable designa en la entrega a un
+ * El coordinador ETTE asignado firma desde su cuenta o presencialmente en la
+ * sesión del responsable del CC. Si está ausente, el responsable designa en la entrega a un
  * titular ETTE que lo suple, con motivo (`titular_suplente_id`). Ese firmante
  * designado es el único cuyo certificado se admite por el lado ETTE, el autor de
  * las observaciones y el receptor que figura en el Acta 07.

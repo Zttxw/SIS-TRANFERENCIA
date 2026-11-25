@@ -47,9 +47,8 @@ export function PdfFirmaPage() {
   const soloLectura = !tiene('anexos.registrar') && !tiene('actas.generar')
   const [filtro, setFiltro] = useState<Filtro>('todos')
 
-  const documentos = DOCUMENTOS.filter(({ tipo }) => tipo !== 'anexo07' || puedeConsultarActa(permisos))
   const estados = useQueries({
-    queries: documentos.map(({ tipo }) => ({
+    queries: DOCUMENTOS.map(({ tipo }) => ({
       queryKey: ['firmaperu', tipo, dependenciaId],
       queryFn: ({ signal }: { signal: AbortSignal }) => firmaperuService.estado(tipo, dependenciaId!, signal),
       enabled: Boolean(dependenciaId),
@@ -58,7 +57,10 @@ export function PdfFirmaPage() {
     })),
   })
 
-  const filas = documentos.map((doc, i) => ({ ...doc, estado: estados[i]?.data, cargando: estados[i]?.isLoading ?? false }))
+  // El acta la ven quienes la emiten y el firmante ETTE designado, que la firma desde su cuenta.
+  const filas = DOCUMENTOS
+    .map((doc, i) => ({ ...doc, estado: estados[i]?.data, cargando: estados[i]?.isLoading ?? false }))
+    .filter((f) => f.tipo !== 'anexo07' || puedeConsultarActa(permisos) || Boolean(f.estado?.firma_ette_propia))
   const aFirmar = filas.filter((f) => f.tipo !== 'anexo01')
   const firmados = requisitos?.firmados ?? aFirmar.filter((f) => f.estado?.completo).length
   const conteo = {
@@ -89,7 +91,7 @@ export function PdfFirmaPage() {
             )}
             <p className="max-w-xl text-xs text-muted-foreground">
               Cada documento necesita dos firmas: la del responsable del centro de costo y la del coordinador ETTE,
-              que firma presencialmente en esta sesión con su propio certificado. El orden es libre.
+              que firma con su propio certificado, en la sesión del responsable o desde su cuenta. El orden es libre.
             </p>
           </div>
           {dependenciaId && (

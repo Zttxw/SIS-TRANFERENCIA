@@ -20,12 +20,11 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 /**
  * Quién suscribe cada documento 02–07 y por qué lado (D-04, D-05).
  *
- * Las firmas de un CC se operan siempre desde la sesión de su responsable:
- *
- * - Lado entidad: el propio responsable del centro de costo.
+ * - Lado entidad: el propio responsable del centro de costo, desde su sesión.
  * - Lado ETTE: el firmante designado (coordinador ETTE vigente o titular ETTE
- *   en suplencia), que firma presencialmente con su certificado. La sesión de
- *   firma se emite a su nombre y DNI, así que Firma Perú solo acepta su firma.
+ *   en suplencia). Firma desde su propia cuenta o presencialmente en la sesión
+ *   del responsable. En ambos casos la sesión de firma se emite a su nombre y
+ *   DNI, así que Firma Perú solo acepta su certificado.
  *
  * El Anexo 01 es institucional (sin CC, `dependencia_id` NULL) y se firma al
  * cierre del proceso, cada uno con su cuenta: lado entidad el ETTS y lado ETTE
@@ -37,8 +36,9 @@ class FirmantesDocumento
 
     /**
      * Firmante, lado y calidad de una firma que el operador inicia. En un CC, el
-     * operador debe ser su responsable y elige el lado; en el Anexo 01, firma su
-     * propio lado.
+     * lado entidad lo opera su responsable; el lado ETTE, el responsable
+     * (firma presencial) o el propio firmante designado desde su cuenta. En el
+     * Anexo 01, cada uno firma su propio lado.
      *
      * @return array{lado: LadoFirma, firmante: User, en_calidad_de: ?CalidadEtte, motivo_suplencia: ?string}
      */
@@ -51,21 +51,34 @@ class FirmantesDocumento
             return [...$institucional, 'firmante' => $operador];
         }
         abort_if($lado === null, 422, 'Indique el lado que firma: entidad o ETTE.');
-        $this->exigirOperador($operador, $dependenciaId);
 
         if ($lado === LadoFirma::ENTIDAD) {
+            $this->exigirOperador($operador, $dependenciaId);
             abort_if($tipo === 'anexo07' && ! $operador->tienePermiso(Permiso::GenerarActas), 403, 'No tiene permiso para suscribir el acta.');
 
             return ['lado' => LadoFirma::ENTIDAD, 'firmante' => $operador, 'en_calidad_de' => null, 'motivo_suplencia' => null];
         }
 
         $ette = $this->coordinacion->firmanteDe($dependenciaId);
+        abort_unless($this->opera($operador, $dependenciaId) || ($ette !== null && $operador->is($ette['usuario'])), 403,
+            'Por el lado ETTE firma el coordinador asignado (o el titular ETTE designado en suplencia), desde su cuenta o en la sesión del responsable del centro de costo.');
         abort_if($ette === null, 409, 'El centro de costo no tiene coordinador ETTE vigente ni un titular ETTE designado en suplencia.');
         abort_if($tipo === 'anexo07' && ! $this->actaEmitida($dependenciaId), 409,
             'Emita el acta antes de que firme el lado ETTE.');
 
         return ['lado' => LadoFirma::ETTE, 'firmante' => $ette['usuario'],
             'en_calidad_de' => $ette['en_calidad_de'], 'motivo_suplencia' => $ette['motivo_suplencia']];
+    }
+
+    /**
+     * ¿El usuario es el firmante designado del lado ETTE del CC y puede firmar
+     * desde su propia cuenta?
+     */
+    public function firmaEttePropia(User $usuario, int $dependenciaId): bool
+    {
+        $ette = $this->coordinacion->firmanteDe($dependenciaId);
+
+        return $usuario->activo && $ette !== null && $usuario->is($ette['usuario']);
     }
 
     /**

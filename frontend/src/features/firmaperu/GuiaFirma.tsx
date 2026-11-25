@@ -11,7 +11,7 @@ interface GuiaFirmaProps {
 
 /**
  * Guía ilustrada de los tres pasos de cada documento: generar el PDF, la firma
- * del responsable y la firma presencial del coordinador ETTE, que es su
+ * del responsable y la firma del coordinador ETTE (presencial o desde su cuenta), que es su
  * aprobación. El orden de las firmas es libre (D-06).
  */
 export function GuiaFirma({ firmanteEtte, className }: GuiaFirmaProps) {
@@ -30,7 +30,7 @@ export function GuiaFirma({ firmanteEtte, className }: GuiaFirmaProps) {
       ilustracion: <IlustracionFirma color="var(--success)" inicial="C" presencial />,
       titulo: firmanteEtte?.en_calidad_de === 'titular_suplente' ? 'Firma el titular ETTE' : 'Firma el coordinador ETTE',
       texto: firmanteEtte
-        ? `${firmanteEtte.nombre}, en esta misma sesión y con su certificado. Su firma aprueba el documento.`
+        ? `${firmanteEtte.nombre}, en esta sesión o desde su cuenta, con su certificado. Su firma aprueba el documento.`
         : 'El centro de costo aún no tiene coordinador ETTE asignado.',
     },
   ]

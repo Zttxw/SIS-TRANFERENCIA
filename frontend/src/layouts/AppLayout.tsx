@@ -63,11 +63,13 @@ export function AppLayout() {
   const soloEtts = roles.has('etts') && !roles.has('ette') && !roles.has('administrador')
   const soloDelegado =
     roles.has('delegado_ette') && !roles.has('ette') && !roles.has('etts') && !roles.has('administrador')
-  const rutasEtte = new Set(['/', '/organigrama', '/anexos-entidad', '/cadena-etts', '/reportes', '/observaciones', '/delegados'])
+  // «PDF y firma»: el titular ETTE firma el lado ETTE cuando suple al coordinador.
+  const rutasEtte = new Set(['/', '/organigrama', '/anexos-entidad', '/pdf-firma', '/cadena-etts', '/reportes', '/observaciones', '/delegados'])
   const rutasEtts = new Set(['/', '/organigrama', '/anexos-entidad', '/entregas', '/cadena-etts', '/observaciones', '/reportes', '/cronograma', '/acta'])
   // El portal del delegado («/») ya es el explorador de sus dependencias; su
-  // navegación se acota a él más observaciones.
-  const rutasDelegado = new Set(['/', '/observaciones'])
+  // navegación se acota a él, «PDF y firma» (firma el lado ETTE desde su
+  // cuenta) y observaciones.
+  const rutasDelegado = new Set(['/', '/pdf-firma', '/observaciones'])
   const items = ITEMS_NAV.filter(
     (item) =>
       (!soloEtte || (item.ruta !== undefined && rutasEtte.has(item.ruta))) &&

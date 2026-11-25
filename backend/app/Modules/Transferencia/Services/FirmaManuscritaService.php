@@ -40,6 +40,8 @@ class FirmaManuscritaService
         $procesoId = ProcesoTransferencia::where('estado', 'abierto')->value('id');
         abort_unless($procesoId, 409, 'No existe un proceso de transferencia abierto.');
 
+        // El escaneo lo sube siempre el responsable; el coordinador firma digital desde su cuenta.
+        $this->firmantes->exigirOperador($usuario, $dependenciaId);
         $firmante = $this->firmantes->firmante($usuario, $tipo, $dependenciaId, LadoFirma::ETTE);
         FirmaperuSesionService::exigirDniFirmante($firmante['firmante']);
         $this->suscripcion->exigirFirmaHabilitada($dependenciaId);

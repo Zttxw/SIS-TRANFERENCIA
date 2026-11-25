@@ -227,8 +227,9 @@ class FirmaperuController extends Controller
 
     /**
      * Estado de firma del documento: la cadena vigente con la firma de cada
-     * lado, si el usuario opera las firmas (responsable del CC), quién firma por
-     * el lado ETTE y si la firma está habilitada.
+     * lado, si el usuario opera las firmas (responsable del CC) o firma el lado
+     * ETTE desde su cuenta, quién firma por el lado ETTE y si la firma está
+     * habilitada.
      */
     public function estado(Request $request, string $tipo, int $dependenciaId): JsonResponse
     {
@@ -263,6 +264,7 @@ class FirmaperuController extends Controller
             'ette' => $cadena['ette'],
             'hay_firma_digital' => $cadena['hay_firma_digital'],
             'opera_firmas' => $this->firmantes->opera($usuario, $dependenciaId),
+            'firma_ette_propia' => $this->firmantes->firmaEttePropia($usuario, $dependenciaId),
             'firmante_ette' => $ette ? ['nombre' => $ette['usuario']->name, 'dni' => $ette['usuario']->dni,
                 'en_calidad_de' => $ette['en_calidad_de']->value, 'motivo_suplencia' => $ette['motivo_suplencia']] : null,
             'firma_habilitada' => $this->suscripcion->firmaHabilitada($dependenciaId),

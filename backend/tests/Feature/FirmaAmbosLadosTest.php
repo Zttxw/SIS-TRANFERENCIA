@@ -226,10 +226,54 @@ class FirmaAmbosLadosTest extends TestCase
         $this->assertDatabaseCount('firmas_anexo', 0);
     }
 
-    public function test_el_coordinador_no_firma_desde_su_cuenta(): void
+    public function test_el_coordinador_firma_el_lado_ette_desde_su_cuenta(): void
     {
-        $this->preparar(LadoFirma::ETTE, $this->coordinador)->assertForbidden();
+        Sanctum::actingAs($this->coordinador);
+        $this->getJson('/api/firmaperu/estado/anexo03a/'.$this->dep->id)->assertOk()
+            ->assertJsonPath('data.firma_ette_propia', true)->assertJsonPath('data.opera_firmas', false);
+
+        $preparacion = $this->preparar(LadoFirma::ETTE, $this->coordinador)->assertCreated()->json('data');
+        $parametros = $this->completarFirma($preparacion['param_token'], 'coordinador');
+
+        $this->assertStringContainsString($this->coordinador->dni, $parametros['certificateFilter']);
+        $this->assertDatabaseHas('firma_sesiones', ['id' => $preparacion['sesion_id'], 'estado' => 'firmada',
+            'usuario_id' => $this->coordinador->id, 'operador_id' => $this->coordinador->id]);
+        $this->assertDatabaseHas('firmas_anexo', ['firma_sesion_id' => $preparacion['sesion_id'], 'lado' => 'ette',
+            'firmante_id' => $this->coordinador->id, 'en_calidad_de' => 'coordinador']);
+
+        $final = $this->firmarDigital(LadoFirma::ENTIDAD);
+
+        $this->assertSame($preparacion['sesion_id'], $final->documento_previo_id);
+        $this->estado()->assertJsonPath('data.completo', true)->assertJsonPath('data.firma_ette_propia', false);
+    }
+
+    public function test_el_coordinador_no_firma_por_la_entidad_ni_sube_manuscrita(): void
+    {
+        $this->preparar(LadoFirma::ENTIDAD, $this->coordinador)->assertForbidden();
         $this->subirManuscrita($this->coordinador)->assertForbidden();
+        $this->assertDatabaseCount('firma_sesiones', 0);
+    }
+
+    public function test_el_titular_designado_en_suplencia_firma_desde_su_cuenta(): void
+    {
+        $titular = $this->usuario(Rol::ETTE, null);
+        Sanctum::actingAs($this->responsable);
+        $this->putJson('/api/transferencia/suplencia-ette', ['dependencia_id' => $this->dep->id,
+            'titular_id' => $titular->id, 'motivo_suplencia' => 'Coordinador de licencia'])->assertOk();
+
+        $this->preparar(LadoFirma::ETTE, $this->coordinador)->assertForbidden();
+        $preparacion = $this->preparar(LadoFirma::ETTE, $titular)->assertCreated()->json('data');
+        $this->completarFirma($preparacion['param_token'], 'titular');
+
+        $this->assertDatabaseHas('firmas_anexo', ['firma_sesion_id' => $preparacion['sesion_id'], 'lado' => 'ette',
+            'firmante_id' => $titular->id, 'en_calidad_de' => 'titular_suplente', 'motivo_suplencia' => 'Coordinador de licencia']);
+    }
+
+    public function test_un_titular_no_designado_no_firma_desde_su_cuenta(): void
+    {
+        $titular = $this->usuario(Rol::ETTE, null);
+
+        $this->preparar(LadoFirma::ETTE, $titular)->assertForbidden();
         $this->assertDatabaseCount('firma_sesiones', 0);
     }
 

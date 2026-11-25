@@ -44,6 +44,8 @@ export interface EstadoFirma {
   hay_firma_digital: boolean
   /** El usuario es el responsable del CC: opera las firmas de ambos lados en su sesión. */
   opera_firmas: boolean
+  /** El usuario es el firmante designado del lado ETTE y lo firma desde su propia cuenta. */
+  firma_ette_propia?: boolean
   /** Quién firma presencialmente por el lado ETTE (su certificado es el único admitido). */
   firmante_ette: { nombre: string; dni: string | null; en_calidad_de: CalidadEtte; motivo_suplencia: string | null } | null
   /** La entrega está cerrada para revisión y firma y aún no se remite. */

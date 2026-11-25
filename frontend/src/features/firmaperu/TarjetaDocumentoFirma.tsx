@@ -47,7 +47,9 @@ export function TarjetaDocumentoFirma({ tipo, nombre, dependenciaId, estado, car
   // Con alguna firma vigente ya no se regenera el PDF y «Ver» muestra el firmado.
   const firmadoVigente = Boolean(estado?.firmado && estado.vigente)
   const verFirmadoId = firmadoVigente ? estado?.documento_id ?? null : null
-  const paso = institucional || soloLectura ? null : siguientePaso(estado)
+  // El firmante ETTE designado firma su lado desde su cuenta aunque solo consulte el resto.
+  const firmaEttePropia = !institucional && Boolean(estado?.firma_ette_propia)
+  const paso = institucional || (soloLectura && !firmaEttePropia) ? null : siguientePaso(estado)
   const debeGenerar = !generado && !firmadoVigente
 
   return (
@@ -124,6 +126,9 @@ export function TarjetaDocumentoFirma({ tipo, nombre, dependenciaId, estado, car
             <BotonFirmaPeru tipoDocumento={tipo} dependenciaId={dependenciaId} lado="ette" />
             <FirmaManuscritaEtte tipoDocumento={tipo} dependenciaId={dependenciaId} />
           </>
+        )}
+        {soloLectura && firmaEttePropia && (
+          <BotonFirmaPeru tipoDocumento={tipo} dependenciaId={dependenciaId} lado="ette" />
         )}
       </div>
     </article>

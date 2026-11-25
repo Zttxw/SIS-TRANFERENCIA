@@ -103,6 +103,24 @@ test('quien no es el responsable del CC no opera las firmas', async () => {
   assert.doesNotMatch(html, /Firmar como responsable/)
 })
 
+test('el coordinador designado firma el lado ETTE desde su cuenta', async () => {
+  const propia = { ...enFirma, opera_firmas: false, firma_ette_propia: true, firmado: false, vigente: false }
+  assert.match(await renderizarBoton(propia, 'ette'), />Firmar como coordinador ETTE<\/button>/)
+  assert.doesNotMatch(await renderizarBoton(propia, 'entidad'), /Firmar como responsable/)
+})
+
+test('el titular suplente designado firma desde su cuenta como titular ETTE', async () => {
+  const html = await renderizarBoton({ ...enFirma, opera_firmas: false, firma_ette_propia: true, firmado: false,
+    firmante_ette: { ...enFirma.firmante_ette, en_calidad_de: 'titular_suplente' } }, 'ette')
+  assert.match(html, />Firmar como titular ETTE<\/button>/)
+})
+
+test('con su lado ya firmado el coordinador no vuelve a firmar', async () => {
+  const html = await renderizarBoton({ ...enFirma, opera_firmas: false, firma_ette_propia: true,
+    ette: { sesion_id: 'x' }, firmado: true, vigente: true }, 'ette')
+  assert.doesNotMatch(html, /Firmar como coordinador ETTE/)
+})
+
 test('una firma vigente ofrece la descarga como acción principal', async () => {
   const html = await renderizarBoton({ ...enFirma, entidad: { sesion_id: 'x' }, firmado: true, vigente: true })
   assert.match(html, /Descargar PDF firmado/)

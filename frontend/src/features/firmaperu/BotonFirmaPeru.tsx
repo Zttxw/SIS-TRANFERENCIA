@@ -18,7 +18,7 @@ import type { LadoFirma, TipoDocumentoFirma } from './firmaperu.types'
 interface PropsFirma {
   tipoDocumento: TipoDocumentoFirma
   dependenciaId: number | null
-  /** Lado que se firma: el responsable (entidad) o el coordinador ETTE presente. */
+  /** Lado que se firma: el responsable (entidad) o el coordinador ETTE (presente o desde su cuenta). */
   lado: LadoFirma
 }
 
@@ -27,11 +27,12 @@ export function BotonFirmaPeru(props: PropsFirma) {
 }
 
 /**
- * Firma digital con Firma Perú de un lado del documento (D-05), operada desde
- * la sesión del responsable del CC: por la entidad firma él; por el ETTE, el
- * coordinador presente (o el titular designado en suplencia) con su propio
- * certificado, porque la sesión se emite a su DNI. Firmar es aprobar. Si ya
- * hay una firma vigente, la nueva se agrega sobre ese PDF (D-06).
+ * Firma digital con Firma Perú de un lado del documento (D-05). Por la entidad
+ * firma el responsable del CC desde su sesión. Por el ETTE firma el coordinador
+ * (o el titular designado en suplencia) con su propio certificado, porque la
+ * sesión se emite a su DNI: presencialmente en la sesión del responsable o
+ * desde su propia cuenta. Firmar es aprobar. Si ya hay una firma vigente, la
+ * nueva se agrega sobre ese PDF (D-06).
  */
 function ControlFirma({ tipoDocumento, dependenciaId, lado }: PropsFirma) {
   const confirmar = useConfirm()
@@ -56,9 +57,13 @@ function ControlFirma({ tipoDocumento, dependenciaId, lado }: PropsFirma) {
 
   const esEtte = lado === 'ette'
   const firmanteEtte = estado?.firmante_ette ?? null
-  // Lo opera el responsable del CC, con la entrega cerrada para firma y ese lado aún sin firmar.
-  const puedeFirmar = Boolean(estado?.firma_habilitada && estado.opera_firmas && !estado[lado] && (!esEtte || firmanteEtte))
-  const etiqueta = esEtte ? 'Firma del coordinador ETTE' : 'Firmar como responsable'
+  // Firma propia: el coordinador (o titular suplente) firma el lado ETTE desde su cuenta.
+  const propia = esEtte && !estado?.opera_firmas && Boolean(estado?.firma_ette_propia)
+  // Con la entrega cerrada para firma y ese lado aún sin firmar: lo opera el
+  // responsable del CC o, por el lado ETTE, el propio firmante designado.
+  const puedeFirmar = Boolean(estado?.firma_habilitada && (estado.opera_firmas || propia) && !estado[lado] && (!esEtte || firmanteEtte))
+  const calidad = firmanteEtte?.en_calidad_de === 'titular_suplente' ? 'titular ETTE' : 'coordinador ETTE'
+  const etiqueta = propia ? `Firmar como ${calidad}` : esEtte ? 'Firma del coordinador ETTE' : 'Firmar como responsable'
 
   const firmar = async () => {
     if (operacion.current) return
@@ -73,8 +78,10 @@ function ControlFirma({ tipoDocumento, dependenciaId, lado }: PropsFirma) {
       setMensaje(null)
       const sobreFirmado = Boolean(estado?.vigente)
       const aceptar = await confirmar({
-        title: esEtte ? 'Firma presencial del lado ETTE' : sobreFirmado ? 'Agregar su firma al PDF firmado' : 'Firmar el PDF guardado',
-        description: esEtte
+        title: propia ? `Firmar como ${calidad}` : esEtte ? 'Firma presencial del lado ETTE' : sobreFirmado ? 'Agregar su firma al PDF firmado' : 'Firmar el PDF guardado',
+        description: propia
+          ? `${sobreFirmado ? 'Se abrirá el PDF que ya tiene la firma del responsable para agregar la suya. ' : 'Se firmará el PDF generado por el responsable; revíselo antes. '}Use su certificado (DNI ${firmanteEtte?.dni ?? '—'}); Firma Perú no admitirá otro. Su firma es la aprobación del documento.`
+          : esEtte
           ? `Firma ${firmanteEtte?.nombre ?? 'el coordinador ETTE'} (DNI ${firmanteEtte?.dni ?? '—'}) con su propio certificado en este equipo; Firma Perú no admitirá otro. Su firma es la aprobación del documento.`
           : sobreFirmado
             ? 'Se abrirá el PDF que ya tiene la firma del coordinador para agregar la suya. Ambas firmas quedan en el mismo documento.'
@@ -98,7 +105,7 @@ function ControlFirma({ tipoDocumento, dependenciaId, lado }: PropsFirma) {
         } else if (resultado.vigente === false) {
           toast.info('PDF verificado conservado como histórico. Los datos cambiaron; firme la versión actual antes de remitir.')
         } else {
-          toast.success(esEtte ? 'Firma del coordinador ETTE registrada.' : 'PDF firmado recibido. Puede descargarlo.')
+          toast.success(propia ? 'Su firma por el lado ETTE quedó registrada.' : esEtte ? 'Firma del coordinador ETTE registrada.' : 'PDF firmado recibido. Puede descargarlo.')
         }
       }
     } catch (error) {

@@ -43,7 +43,8 @@ Route::prefix('firmaperu')->middleware('throttle:60,1')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('firmaperu')->group(function () {
-        Route::post('/preparar', [FirmaperuController::class, 'preparar'])->middleware('permiso:anexos.registrar,actas.generar')->middleware('throttle:20,1,firma-preparar');
+        // Quién firma cada lado se decide en FirmantesDocumento: responsable o firmante ETTE designado.
+        Route::post('/preparar', [FirmaperuController::class, 'preparar'])->middleware('permiso:anexos.ver')->middleware('throttle:20,1,firma-preparar');
         Route::post('/generar-borrador', [FirmaperuController::class, 'generarBorrador'])->middleware('permiso:anexos.registrar,actas.generar')->middleware('throttle:20,1,firma-generar');
         // Anexo 01 institucional: lo firman el ETTS y un titular ETTE al cierre (fase 6).
         Route::prefix('anexo01')->middleware('permiso:entregas.remitir_ette,entregas.recibir_ette')->group(function () {
