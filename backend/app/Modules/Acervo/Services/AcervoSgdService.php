@@ -100,20 +100,18 @@ class AcervoSgdService
     }
 
     /**
-     * Streaming del PDF principal (TDTV_ARCHIVO_DOC.BL_DOC) de un documento. Valida
-     * que el documento pertenezca a la serie (mismos criterios que su listado);
-     * así el `emi` no permite pedir documentos arbitrarios fuera del ámbito ya
-     * autorizado por el controller. Devuelve 404 si el documento no existe en el
-     * universo de la fila, y 404 si existe pero no tiene binario.
+     * Exige que el documento `emi` pertenezca a la serie (mismos criterios que su
+     * listado), de modo que el `emi` no permita alcanzar documentos fuera del
+     * ámbito ya autorizado por el controller. Devuelve el año SGD del documento;
+     * lanza 404 si no pertenece.
      */
-    public function streamPdf(AcervoDocumental $acervo, string $emi): StreamedResponse
+    public function anioDelDocumentoEnSerie(AcervoDocumental $acervo, string $emi): string
     {
         $ref = $this->referencia($acervo);
         [$where, $bindings] = $this->filtroSerie($ref);
-        $conn = DB::connection($this->conexionSgd);
 
-        $pertenece = $conn->selectOne(
-            "SELECT TOP 1 r.NU_EMI FROM {$this->esquema}.TDTV_REMITOS r WHERE {$where} AND r.NU_EMI = ?",
+        $pertenece = DB::connection($this->conexionSgd)->selectOne(
+            "SELECT r.NU_EMI FROM {$this->esquema}.TDTV_REMITOS r WHERE {$where} AND r.NU_EMI = ?",
             [...$bindings, $emi]
         );
 
@@ -123,11 +121,22 @@ class AcervoSgdService
             );
         }
 
-        $archivo = $conn->selectOne(
+        return $ref['anio'];
+    }
+
+    /**
+     * Streaming del PDF principal (TDTV_ARCHIVO_DOC.BL_DOC) de un documento. No
+     * autoriza: quien lo llame ya validó que el documento está a su alcance
+     * ({@see self::anioDelDocumentoEnSerie()} o el árbol de seguimiento). Lanza 404 si no
+     * tiene binario.
+     */
+    public function streamPdf(string $anio, string $emi): StreamedResponse
+    {
+        $archivo = DB::connection($this->conexionSgd)->selectOne(
             "SELECT a.BL_DOC AS doc, DATALENGTH(a.BL_DOC) AS bytes
              FROM {$this->esquema}.TDTV_ARCHIVO_DOC a
              WHERE a.NU_ANN = ? AND a.NU_EMI = ? AND a.BL_DOC IS NOT NULL",
-            [$ref['anio'], $emi]
+            [$anio, $emi]
         );
 
         if ($archivo === null || $archivo->doc === null) {
@@ -136,7 +145,7 @@ class AcervoSgdService
             );
         }
 
-        $nombre = "SGD-{$ref['anio']}-{$emi}.pdf";
+        $nombre = "SGD-{$anio}-{$emi}.pdf";
         $contenido = $archivo->doc;
 
         return new StreamedResponse(function () use ($contenido) {

@@ -10,9 +10,11 @@ use App\Modules\Acervo\Requests\GuardarAcervoRequest;
 use App\Modules\Acervo\Services\AcervoPdf;
 use App\Modules\Acervo\Services\AcervoService;
 use App\Modules\Acervo\Services\AcervoSgdService;
+use App\Modules\Acervo\Services\TrazabilidadSgdService;
 use App\Support\Concerns\AutorizaAmbito;
 use App\Support\Enums\TipoAcervo;
 use App\Support\Http\ApiResponse;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -80,8 +82,7 @@ class AcervoController extends Controller
      */
     public function documentosSgd(Request $request, int $id): JsonResponse
     {
-        $acervo = AcervoDocumental::findOrFail($id);
-        $this->autorizarDependencia($request->user(), (int) $acervo->dependencia_id);
+        $acervo = $this->acervoAutorizado($request, $id);
 
         $busqueda = trim((string) $request->query('search', ''));
         $page = max(1, (int) $request->query('page', 1));
@@ -99,9 +100,51 @@ class AcervoController extends Controller
      */
     public function documentoSgdPdf(Request $request, int $id, string $emi): StreamedResponse
     {
+        $sgd = AcervoSgdService::desdeConfig();
+        $anio = $sgd->anioDelDocumentoEnSerie($this->acervoAutorizado($request, $id), $emi);
+
+        return $sgd->streamPdf($anio, $emi);
+    }
+
+    /**
+     * Árbol de seguimiento (antecedentes y derivaciones) de un documento de la
+     * serie, consultado en vivo en el SGD.
+     */
+    public function seguimientoSgd(Request $request, int $id, string $emi): JsonResponse
+    {
+        $anio = AcervoSgdService::desdeConfig()->anioDelDocumentoEnSerie($this->acervoAutorizado($request, $id), $emi);
+
+        return ApiResponse::success(
+            TrazabilidadSgdService::desdeConfig()->arbol($anio, $emi),
+            'Seguimiento del documento recuperado.'
+        );
+    }
+
+    /**
+     * PDF de un documento del árbol de seguimiento, aunque sea de otra
+     * dependencia o año: sólo se sirve si forma parte del trámite de un
+     * documento de la serie autorizada.
+     */
+    public function seguimientoSgdPdf(Request $request, int $id, string $emi, string $anioNodo, string $emiNodo): StreamedResponse
+    {
+        $sgd = AcervoSgdService::desdeConfig();
+        $anio = $sgd->anioDelDocumentoEnSerie($this->acervoAutorizado($request, $id), $emi);
+
+        if (! TrazabilidadSgdService::desdeConfig()->contiene($anio, $emi, $anioNodo, $emiNodo)) {
+            throw new HttpResponseException(
+                ApiResponse::error('El documento no forma parte del seguimiento consultado.', 404)
+            );
+        }
+
+        return $sgd->streamPdf($anioNodo, $emiNodo);
+    }
+
+    /** Serie del acervo dentro del ámbito del usuario (404 si no existe, 403 si es ajena). */
+    private function acervoAutorizado(Request $request, int $id): AcervoDocumental
+    {
         $acervo = AcervoDocumental::findOrFail($id);
         $this->autorizarDependencia($request->user(), (int) $acervo->dependencia_id);
 
-        return AcervoSgdService::desdeConfig()->streamPdf($acervo, $emi);
+        return $acervo;
     }
 }

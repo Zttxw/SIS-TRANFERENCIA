@@ -77,6 +77,18 @@ export function useDocumentosSgd(
   })
 }
 
+/**
+ * Árbol de seguimiento de un documento del SGD. Se consulta en vivo; se
+ * conserva unos minutos para no repetir el recorrido al reabrir la vista.
+ */
+export function useSeguimientoSgd(acervoId: number, emi: string) {
+  return useQuery({
+    queryKey: ['acervo-seguimiento-sgd', acervoId, emi],
+    queryFn: ({ signal }) => acervoService.seguimientoSgd(acervoId, emi, signal),
+    staleTime: 1000 * 60 * 5,
+  })
+}
+
 export function useCrearAcervo() {
   const queryClient = useQueryClient()
 

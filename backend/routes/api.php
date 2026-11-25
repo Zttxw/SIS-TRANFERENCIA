@@ -150,6 +150,12 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber('id')->middleware('permiso:anexos.ver');
         Route::get('/{id}/documentos/{emi}/pdf', [AcervoController::class, 'documentoSgdPdf'])
             ->whereNumber('id')->where('emi', '[0-9]+')->middleware('permiso:anexos.ver');
+        // Árbol de seguimiento del documento y PDF de cualquier documento de ese árbol.
+        Route::get('/{id}/documentos/{emi}/seguimiento', [AcervoController::class, 'seguimientoSgd'])
+            ->whereNumber('id')->where('emi', '[0-9]+')->middleware('permiso:anexos.ver');
+        Route::get('/{id}/documentos/{emi}/seguimiento/{anioNodo}/{emiNodo}/pdf', [AcervoController::class, 'seguimientoSgdPdf'])
+            ->whereNumber('id')->where(['emi' => '[0-9]+', 'anioNodo' => '[0-9]{4}', 'emiNodo' => '[0-9]+'])
+            ->middleware('permiso:anexos.ver');
         Route::post('/', [AcervoController::class, 'store'])->middleware('permiso:anexos.registrar');
         Route::put('/{id}', [AcervoController::class, 'update'])->middleware('permiso:anexos.registrar');
         Route::delete('/{id}', [AcervoController::class, 'destroy'])->middleware('permiso:anexos.registrar');

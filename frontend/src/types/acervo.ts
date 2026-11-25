@@ -73,3 +73,56 @@ export interface FiltrosDocumentosSgd {
   per_page?: number
 }
 
+
+/** Destino de un documento del SGD dentro del árbol de seguimiento. */
+export interface DestinoSeguimiento {
+  numero: number
+  destinatario: string
+  externo: boolean
+  estado_codigo: string | null
+  estado: string
+  proveido: string | null
+  fecha_recepcion: string | null
+  fecha_derivacion: string | null
+  fecha_atencion: string | null
+  fecha_archivo: string | null
+}
+
+/**
+ * Documento del árbol de seguimiento. `nivel` < 0 son antecedentes, 0 el
+ * documento consultado y > 0 sus derivaciones.
+ */
+export interface NodoSeguimiento {
+  id: string
+  anio: string
+  emi: string
+  nivel: number
+  es_actual: boolean
+  tipo_codigo: string | null
+  tipo: string
+  fuera_del_acervo: boolean
+  numero: string | null
+  asunto: string
+  dependencia_emisora: string
+  origen_externo: boolean
+  fecha: string | null
+  estado_codigo: string | null
+  estado: string | null
+  tiene_pdf: boolean
+  destinos: DestinoSeguimiento[]
+}
+
+/** El documento `hasta` se emitió en respuesta al destino `destino` de `desde`. */
+export interface AristaSeguimiento {
+  desde: string
+  hasta: string
+  destino: number | null
+}
+
+export interface SeguimientoSgd {
+  actual: string
+  nodos: NodoSeguimiento[]
+  aristas: AristaSeguimiento[]
+  truncado: boolean
+  limites: { nodos: number; niveles: number }
+}

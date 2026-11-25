@@ -7,6 +7,7 @@ import type {
   FiltrosAcervo,
   FiltrosDocumentosSgd,
   GuardarAcervoPayload,
+  SeguimientoSgd,
 } from '@/types/acervo'
 
 export const acervoService = {
@@ -66,12 +67,37 @@ export const acervoService = {
    * embebido. Quien lo consuma debe revocar el URL al cerrar.
    */
   async pdfDocumentoSgd(acervoId: number, emi: string, signal?: AbortSignal): Promise<string> {
-    const res = await api.get<Blob>(`/acervo/${acervoId}/documentos/${emi}/pdf`, {
-      responseType: 'blob',
+    return pdfComoObjectUrl(`/acervo/${acervoId}/documentos/${emi}/pdf`, signal)
+  },
+
+  /** Árbol de seguimiento (antecedentes y derivaciones) de un documento de la serie. */
+  async seguimientoSgd(acervoId: number, emi: string, signal?: AbortSignal): Promise<SeguimientoSgd> {
+    const res = await api.get<ApiSuccess<SeguimientoSgd>>(
+      `/acervo/${acervoId}/documentos/${emi}/seguimiento`,
+      { signal },
+    )
+    return res.data.data
+  },
+
+  /**
+   * PDF de cualquier documento del árbol de seguimiento de `emi` (aunque sea de
+   * otra dependencia o año), como object URL que quien lo consuma debe revocar.
+   */
+  async pdfNodoSeguimiento(
+    acervoId: number,
+    emi: string,
+    nodo: { anio: string; emi: string },
+    signal?: AbortSignal,
+  ): Promise<string> {
+    return pdfComoObjectUrl(
+      `/acervo/${acervoId}/documentos/${emi}/seguimiento/${nodo.anio}/${nodo.emi}/pdf`,
       signal,
-    })
-    const blob = new Blob([res.data], { type: 'application/pdf' })
-    return window.URL.createObjectURL(blob)
+    )
   },
 }
 
+async function pdfComoObjectUrl(ruta: string, signal?: AbortSignal): Promise<string> {
+  const res = await api.get<Blob>(ruta, { responseType: 'blob', signal })
+  const blob = new Blob([res.data], { type: 'application/pdf' })
+  return window.URL.createObjectURL(blob)
+}
