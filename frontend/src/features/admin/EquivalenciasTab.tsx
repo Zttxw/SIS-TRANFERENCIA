@@ -87,7 +87,7 @@ export function EquivalenciasTab() {
           {filtros.sin_asignar ? 'No quedan unidades sin asignar con estos filtros.' : 'No hay equivalencias con estos filtros.'}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="max-w-full overflow-x-auto rounded-lg border overscroll-x-contain">
           <table className="w-full text-xs">
             <thead className="bg-muted/50 text-left text-muted-foreground">
               <tr>

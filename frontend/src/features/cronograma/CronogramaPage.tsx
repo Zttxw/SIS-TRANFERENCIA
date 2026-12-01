@@ -431,7 +431,7 @@ export function CronogramaPage() {
               </p>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="actividad-inicio">Inicio</Label>
               <Input
@@ -459,7 +459,7 @@ export function CronogramaPage() {
               )}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="actividad-dias">Días hábiles antes</Label>
               <Input

@@ -65,7 +65,7 @@ export function DataTable<T>({
     a === 'center' ? 'text-center' : a === 'right' ? 'text-right' : 'text-left'
 
   return (
-    <div className={cn('rounded-lg border bg-card', className)}>
+    <div className={cn('min-w-0 max-w-full overflow-hidden rounded-lg border bg-card', className)}>
       <AsyncBoundary
         loading={loading}
         error={error}
@@ -85,15 +85,15 @@ export function DataTable<T>({
       >
         {(datos) => (
           <>
-            <div className="overflow-x-auto">
-              <table className={cn('w-full border-collapse text-sm', tableClassName)}>
+            <div className="max-w-full overflow-x-auto overscroll-x-contain">
+              <table className={cn('w-full min-w-max border-collapse text-xs sm:text-sm', tableClassName)}>
                 <thead>
                   <tr className="border-b text-left text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     {columnas.map((col) => (
                       <th
                         key={col.id}
                         className={cn(
-                          'px-3 py-2.5 font-medium',
+                          'px-2 py-2.5 font-medium sm:px-3',
                           alinear(col.align),
                           col.ocultarEnMovil && 'hidden sm:table-cell',
                           col.className,
@@ -118,7 +118,7 @@ export function DataTable<T>({
                         <td
                           key={col.id}
                           className={cn(
-                            'px-3 py-2.5 align-middle',
+                            'px-2 py-2.5 align-middle sm:px-3',
                             alinear(col.align),
                             col.ocultarEnMovil && 'hidden sm:table-cell',
                             col.className,

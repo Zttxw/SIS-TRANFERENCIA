@@ -22,7 +22,7 @@ export function DependenciaSelector({ className }: { className?: string }) {
     queryKey: ['dependencias', 'catalogo'],
     queryFn: () => listarDependencias(),
     staleTime: 5 * 60_000,
-    enabled: esGlobal || (usuario?.dependencias_ambito?.length ?? 0) > 1,
+    enabled: esGlobal || (usuario?.dependencias_ambito?.length ?? 0) > 0,
   })
 
   if (isError) {

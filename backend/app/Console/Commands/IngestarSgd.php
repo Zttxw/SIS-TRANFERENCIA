@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Modules\Organization\Services\EquivalenciasCentroCosto;
 use App\Modules\Organization\Services\IngestaCatalogosSgd;
 use App\Modules\Organization\Services\IngestaDocumentalSgd;
 use App\Modules\Organization\Services\IngestaSgd;
@@ -30,7 +31,7 @@ class IngestarSgd extends Command
 
     protected $description = 'Importa estructura, padrón, catálogos y documentos del SGD (solo lectura)';
 
-    public function handle(): int
+    public function handle(EquivalenciasCentroCosto $equivalencias): int
     {
         $proceso = $this->resolverProceso();
         if ($proceso === null) {
@@ -66,6 +67,9 @@ class IngestarSgd extends Command
                 $filas[] = ['Dependencias', $m['dependencias']];
                 $filas[] = ['Servidores', $m['servidores']];
                 $filas[] = ['Encargados resueltos', $m['encargados']];
+                $mapeo = $equivalencias->cargarPropuesta($proceso);
+                $filas[] = ['Equivalencias asignadas', $mapeo['asignadas']];
+                $filas[] = ['Equivalencias sin asignar', $mapeo['sin_asignar']];
                 $personal = app(IngestaPersonalSgd::class)->ejecutar($proceso, $dependencia);
                 $filas[] = ['Personal del Anexo 05', $personal['personal']];
                 $filas[] = ['Personal conservado sin cambios', $personal['omitidos']];

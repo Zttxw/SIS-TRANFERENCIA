@@ -58,6 +58,12 @@ export const usuariosService = {
   async crearExterno(payload: CrearExternoPayload) {
     await api.post('/usuarios/externos', payload)
   },
+  async restablecerPassword(
+    userId: number,
+    payload: { password: string; password_confirmation: string },
+  ) {
+    await api.put(`/usuarios/${userId}/password`, payload)
+  },
   async asignarRol(
     userId: number,
     payload: { rol: string; dependencia_id?: number | null },

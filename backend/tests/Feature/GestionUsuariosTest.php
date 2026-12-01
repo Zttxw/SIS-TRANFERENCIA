@@ -9,8 +9,10 @@ use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Organization\Models\Dependencia;
 use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Support\Enums\Rol;
+use App\Support\Models\MovimientoAuditoria;
 use Database\Seeders\RolesPermisosSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -196,6 +198,65 @@ class GestionUsuariosTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.name', 'Cuenta buscable externa');
+    }
+
+    public function test_el_administrador_restablece_la_password_revoca_sesiones_y_registra_auditoria(): void
+    {
+        $administrador = $this->actuarComo(Rol::ADMINISTRADOR);
+        $cuenta = User::factory()->create(['password' => 'password-anterior']);
+        $cuenta->createToken('equipo-activo');
+
+        $this->putJson("/api/usuarios/{$cuenta->id}/password", [
+            'password' => 'password-nueva',
+            'password_confirmation' => 'password-nueva',
+        ])->assertOk()
+            ->assertJsonPath('message', 'Contraseña restablecida y sesiones activas cerradas.');
+
+        $cuenta->refresh();
+        $this->assertTrue(Hash::check('password-nueva', (string) $cuenta->password));
+        $this->assertFalse(Hash::check('password-anterior', (string) $cuenta->password));
+        $this->assertSame(0, $cuenta->tokens()->count());
+
+        $movimiento = MovimientoAuditoria::query()
+            ->where('auditable_type', $cuenta->getMorphClass())
+            ->where('auditable_id', $cuenta->id)
+            ->where('evento', 'password_restablecida')
+            ->firstOrFail();
+
+        $this->assertSame($administrador->id, $movimiento->user_id);
+        $this->assertNull($movimiento->valores_anteriores);
+        $this->assertNull($movimiento->valores_nuevos);
+    }
+
+    public function test_restablecer_password_exige_confirmacion_y_no_modifica_la_credencial(): void
+    {
+        $this->actuarComo(Rol::ADMINISTRADOR);
+        $cuenta = User::factory()->create(['password' => 'password-anterior']);
+
+        $this->putJson("/api/usuarios/{$cuenta->id}/password", [
+            'password' => 'password-nueva',
+            'password_confirmation' => 'otra-password',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        $this->assertTrue(Hash::check('password-anterior', (string) $cuenta->fresh()->password));
+        $this->assertDatabaseMissing('movimientos_auditoria', [
+            'auditable_type' => $cuenta->getMorphClass(),
+            'auditable_id' => $cuenta->id,
+            'evento' => 'password_restablecida',
+        ]);
+    }
+
+    public function test_restablecer_password_requiere_el_permiso_roles_gestionar(): void
+    {
+        $this->actuarComo(Rol::RESPONSABLE_CENTRO_COSTO);
+        $cuenta = User::factory()->create(['password' => 'password-anterior']);
+
+        $this->putJson("/api/usuarios/{$cuenta->id}/password", [
+            'password' => 'password-nueva',
+            'password_confirmation' => 'password-nueva',
+        ])->assertForbidden();
+
+        $this->assertTrue(Hash::check('password-anterior', (string) $cuenta->fresh()->password));
     }
 
     public function test_gestionar_usuarios_requiere_el_permiso_roles_gestionar(): void

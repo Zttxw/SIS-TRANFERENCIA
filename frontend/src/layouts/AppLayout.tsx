@@ -226,7 +226,7 @@ export function AppLayout() {
             className="absolute inset-0 bg-black/50 backdrop-blur-xs"
             onClick={() => setMenuAbierto(false)}
           />
-          <aside className="absolute left-0 top-0 flex h-full w-64 flex-col bg-sidebar text-white shadow-xl">
+          <aside className="absolute left-0 top-0 flex h-full w-[min(18rem,88vw)] flex-col bg-sidebar text-white shadow-xl">
             <div className="flex h-16 items-center justify-between border-b border-white/15 px-4">
               <div className="flex items-center gap-2.5">
                 <img
@@ -264,7 +264,7 @@ export function AppLayout() {
 
       {/* Contenido principal y Topbar */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center gap-3 border-b border-border bg-card px-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <header className="flex min-h-16 items-center gap-2 border-b border-border bg-card px-2 py-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)] sm:gap-3 sm:px-4">
           <Button
             variant="ghost"
             size="icon"
@@ -275,9 +275,11 @@ export function AppLayout() {
             <Menu className="h-5 w-5" />
           </Button>
 
-          <DependenciaSelector />
+          <div className="min-w-0 flex-1">
+            <DependenciaSelector />
+          </div>
 
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="hidden text-right sm:block">
               <p className="text-xs font-semibold leading-tight text-foreground uppercase tracking-tight">
                 {usuario?.nombre}
@@ -302,7 +304,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-3 sm:p-6">
+        <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6">
           {navigation.state !== 'idle' && <p role="status" className="mb-3 text-xs text-muted-foreground">Cargando módulo…</p>}
           <Outlet />
         </main>

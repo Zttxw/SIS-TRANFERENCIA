@@ -92,6 +92,20 @@ class GestionUsuariosController extends Controller
     }
 
     /**
+     * Sustituye la contraseña de una cuenta sin revelar ni conservar la anterior.
+     */
+    public function restablecerPassword(Request $request, User $user): JsonResponse
+    {
+        $datos = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        $this->usuarios->restablecerPassword($user, $datos['password']);
+
+        return ApiResponse::success(null, 'Contraseña restablecida y sesiones activas cerradas.');
+    }
+
+    /**
      * Revoca una asignación de rol institucional.
      */
     public function revocarRol(int $asignacion): JsonResponse

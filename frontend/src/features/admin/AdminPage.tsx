@@ -101,7 +101,7 @@ export function AdminPage() {
       </div>
 
       {/* Pestañas */}
-      <div className="flex items-center gap-1 border-b">
+      <div className="flex max-w-full items-center gap-1 overflow-x-auto border-b overscroll-x-contain">
         {puedeGestionarUsuarios && (
           <TabButton
             activo={pestanaActiva === 'padron'}
@@ -148,7 +148,7 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+      className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-xs font-medium transition-colors sm:px-4 sm:text-sm ${
         activo
           ? 'border-primary text-foreground'
           : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -285,11 +285,11 @@ function PadronTab() {
             </div>
 
             {/* Toggle de Estado */}
-            <div className="flex items-center gap-1 rounded-lg border bg-muted/40 p-1 text-xs">
+            <div className="grid w-full grid-cols-3 gap-1 rounded-lg border bg-muted/40 p-1 text-xs sm:flex sm:w-auto sm:items-center">
               <button
                 type="button"
                 onClick={() => setFiltroEstado('todos')}
-                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                className={`min-w-0 rounded-md px-1.5 py-1 font-medium transition-colors sm:px-3 ${
                   filtroEstado === 'todos'
                     ? 'bg-background text-foreground shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -300,7 +300,7 @@ function PadronTab() {
               <button
                 type="button"
                 onClick={() => setFiltroEstado('sin_cuenta')}
-                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                className={`min-w-0 rounded-md px-1.5 py-1 font-medium transition-colors sm:px-3 ${
                   filtroEstado === 'sin_cuenta'
                     ? 'bg-background text-warning-fg shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -311,7 +311,7 @@ function PadronTab() {
               <button
                 type="button"
                 onClick={() => setFiltroEstado('con_cuenta')}
-                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                className={`min-w-0 rounded-md px-1.5 py-1 font-medium transition-colors sm:px-3 ${
                   filtroEstado === 'con_cuenta'
                     ? 'bg-background text-success-fg shadow-sm'
                     : 'text-muted-foreground hover:text-foreground'
@@ -339,8 +339,8 @@ function PadronTab() {
             No se encontraron servidores con los criterios de búsqueda indicados.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-[44rem] text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b bg-muted/30 text-muted-foreground font-semibold">
                   <th className="py-3 px-4">Servidor Público</th>

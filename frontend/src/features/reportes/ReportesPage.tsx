@@ -317,7 +317,7 @@ function ModalDetalleDependencia({
         </div>
 
         {/* Observaciones y Patrimonio */}
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {/* Observaciones */}
           <div className="p-3 rounded-xl border border-border bg-card flex flex-col justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
@@ -863,7 +863,7 @@ function MatrizView() {
             <CardContent className="p-4 sm:p-6 flex flex-col items-center justify-center">
               <div className="flex flex-col sm:flex-row items-center justify-center gap-8 sm:gap-14 w-full max-w-2xl py-3">
                 {/* Gráfico del Pastel (Semáforo de Cumplimiento) */}
-                <div className="relative w-[260px] h-[260px] sm:w-[280px] sm:h-[280px] shrink-0 flex items-center justify-center">
+                <div className="relative flex aspect-square w-full max-w-[260px] shrink-0 items-center justify-center sm:max-w-[280px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -899,7 +899,7 @@ function MatrizView() {
                 </div>
 
                 {/* Leyenda y desglose del pastel */}
-                <div className="space-y-2.5 text-xs w-full sm:w-auto min-w-[220px]">
+                <div className="w-full min-w-0 space-y-2.5 text-xs sm:w-auto sm:min-w-[220px]">
                   <div className="flex items-center justify-between gap-4 p-2.5 rounded-lg bg-emerald-50/70 border border-emerald-200">
                     <div className="flex items-center gap-2">
                       <span className="h-3 w-3 rounded-full bg-emerald-600 shrink-0" />

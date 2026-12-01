@@ -9,6 +9,7 @@ use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Organization\Models\Servidor;
 use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Support\Enums\Rol;
+use App\Support\Models\MovimientoAuditoria;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -176,6 +177,28 @@ class GestionUsuariosService
             'dependencia_id' => $esGlobal ? null : $dependenciaId,
             'rol' => $rol->value,
         ]);
+    }
+
+    /**
+     * Sustituye la credencial de acceso, revoca todas las sesiones y deja una
+     * constancia sin incluir hashes ni contraseñas en la bitácora.
+     */
+    public function restablecerPassword(User $usuario, string $password): void
+    {
+        DB::transaction(function () use ($usuario, $password): void {
+            $usuario->forceFill(['password' => Hash::make($password)])->save();
+            $usuario->tokens()->delete();
+
+            MovimientoAuditoria::create([
+                'auditable_type' => $usuario->getMorphClass(),
+                'auditable_id' => $usuario->id,
+                'user_id' => auth()->id(),
+                'evento' => 'password_restablecida',
+                'valores_anteriores' => null,
+                'valores_nuevos' => null,
+                'ip' => request()->ip(),
+            ]);
+        });
     }
 
     /**

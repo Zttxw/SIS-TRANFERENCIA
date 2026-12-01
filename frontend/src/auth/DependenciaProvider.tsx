@@ -36,6 +36,10 @@ export function DependenciaProvider({ children }: { children: React.ReactNode })
   const [override, setOverride] = useState<Override>(() => leerPersistida())
 
   const propia = usuario?.servidor?.dependencia_id ?? null
+  const responsable =
+    usuario?.roles?.find(
+      (rol) => rol.rol === 'responsable_centro_costo' && rol.dependencia_id,
+    )?.dependencia_id ?? null
   const esGlobal = usuario?.es_global === true
   const ambito = useMemo(
     () => usuario?.dependencias_ambito ?? (propia ? [propia] : []),
@@ -57,7 +61,12 @@ export function DependenciaProvider({ children }: { children: React.ReactNode })
     } else if (typeof override === 'number' && ambito.includes(override)) {
       dependenciaId = override
     } else {
-      dependenciaId = propia && ambito.includes(propia) ? propia : ambito[0]
+      dependenciaId =
+        responsable && ambito.includes(responsable)
+          ? responsable
+          : propia && ambito.includes(propia)
+            ? propia
+            : ambito[0]
     }
   } else {
     dependenciaId = propia

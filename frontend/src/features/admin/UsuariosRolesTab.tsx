@@ -1,5 +1,5 @@
 import { useDeferredValue, useState } from 'react'
-import { ShieldPlus, UserPlus, X } from 'lucide-react'
+import { KeyRound, ShieldPlus, UserPlus, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import {
   useAsignarRol,
   useCrearExterno,
+  useRestablecerPassword,
   useRevocarRol,
   useRolesAsignables,
   useUsuarios,
@@ -37,6 +38,7 @@ export function UsuariosRolesTab() {
   const [pagina, setPagina] = useState(1)
   const [altaAbierta, setAltaAbierta] = useState(false)
   const [cuentaRoles, setCuentaRoles] = useState<CuentaUsuario | null>(null)
+  const [cuentaPassword, setCuentaPassword] = useState<CuentaUsuario | null>(null)
 
   const { data, isLoading, error } = useUsuarios(buscarDiferido, pagina)
   const cuentas = data?.data ?? []
@@ -88,8 +90,8 @@ export function UsuariosRolesTab() {
             No se encontraron cuentas con los criterios indicados.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
+          <div className="max-w-full overflow-x-auto overscroll-x-contain">
+            <table className="w-full min-w-[40rem] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b bg-muted/30 font-semibold text-muted-foreground">
                   <th className="px-4 py-3">Cuenta</th>
@@ -132,15 +134,26 @@ export function UsuariosRolesTab() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 gap-1.5 text-xs"
-                        onClick={() => setCuentaRoles(cuenta)}
-                      >
-                        <ShieldPlus className="h-3.5 w-3.5" />
-                        Gestionar roles
-                      </Button>
+                      <div className="flex flex-col items-stretch justify-end gap-1 sm:flex-row sm:items-center">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs"
+                          onClick={() => setCuentaPassword(cuenta)}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" />
+                          Restablecer contraseña
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs"
+                          onClick={() => setCuentaRoles(cuenta)}
+                        >
+                          <ShieldPlus className="h-3.5 w-3.5" />
+                          Gestionar roles
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -169,7 +182,96 @@ export function UsuariosRolesTab() {
         cuenta={cuentaRoles}
         onClose={() => setCuentaRoles(null)}
       />
+      <RestablecerPasswordDialog
+        cuenta={cuentaPassword}
+        onClose={() => setCuentaPassword(null)}
+      />
     </div>
+  )
+}
+
+function RestablecerPasswordDialog({
+  cuenta,
+  onClose,
+}: {
+  cuenta: CuentaUsuario | null
+  onClose: () => void
+}) {
+  const restablecer = useRestablecerPassword()
+  const [password, setPassword] = useState('')
+  const [confirmacion, setConfirmacion] = useState('')
+
+  const cerrar = () => {
+    if (restablecer.isPending) return
+    setPassword('')
+    setConfirmacion('')
+    restablecer.reset()
+    onClose()
+  }
+
+  const valido = password.length >= 8 && password === confirmacion
+
+  return (
+    <Dialog
+      open={cuenta !== null}
+      onClose={cerrar}
+      title={cuenta ? `Restablecer contraseña de ${cuenta.name}` : 'Restablecer contraseña'}
+    >
+      {cuenta && (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!valido) return
+            restablecer.mutate(
+              {
+                userId: cuenta.id,
+                password,
+                passwordConfirmation: confirmacion,
+              },
+              { onSuccess: cerrar },
+            )
+          }}
+        >
+          <p className="text-xs text-muted-foreground">
+            La contraseña anterior no se puede consultar. Esta operación la sustituirá,
+            cerrará todas las sesiones activas de la cuenta y quedará registrada en auditoría.
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="password-nueva">Nueva contraseña</Label>
+            <Input
+              id="password-nueva"
+              type="password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <p className="text-mini text-muted-foreground">Mínimo 8 caracteres.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="password-confirmacion">Confirmar nueva contraseña</Label>
+            <Input
+              id="password-confirmacion"
+              type="password"
+              autoComplete="new-password"
+              value={confirmacion}
+              onChange={(event) => setConfirmacion(event.target.value)}
+            />
+            {confirmacion !== '' && password !== confirmacion && (
+              <p className="text-mini text-destructive">Las contraseñas no coinciden.</p>
+            )}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={cerrar} disabled={restablecer.isPending}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!valido} loading={restablecer.isPending}>
+              Restablecer contraseña
+            </Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
   )
 }
 

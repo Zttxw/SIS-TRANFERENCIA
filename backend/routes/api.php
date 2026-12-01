@@ -99,6 +99,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [GestionUsuariosController::class, 'index']);
         Route::get('/roles-asignables', [GestionUsuariosController::class, 'rolesAsignables']);
         Route::post('/externos', [GestionUsuariosController::class, 'crearExterno']);
+        Route::put('/{user}/password', [GestionUsuariosController::class, 'restablecerPassword']);
         Route::post('/{user}/roles', [GestionUsuariosController::class, 'asignarRol']);
         Route::delete('/roles/{asignacion}', [GestionUsuariosController::class, 'revocarRol'])->whereNumber('asignacion');
     });

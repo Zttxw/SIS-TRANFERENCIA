@@ -88,7 +88,7 @@ export function EditableTable<T extends FilaEditable>({
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto">
+      <div className="max-w-full overflow-x-auto overscroll-x-contain">
         <div style={{ minWidth }}>
           <div
             className="grid items-center gap-2 border-b pb-1.5 text-nota font-medium uppercase tracking-wide text-muted-foreground"

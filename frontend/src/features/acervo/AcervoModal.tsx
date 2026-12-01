@@ -94,7 +94,7 @@ export function AcervoModal({
           <Input id="serie" placeholder="Ej. Oficios emitidos, Informes recibidos…" maxLength={255} {...register('serie_documental')} />
         </FormField>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="Año" htmlFor="anio" requerido error={errors.anio?.message}>
             <Input id="anio" type="number" min={1990} max={2100} step={1} placeholder="2024" {...register('anio', { valueAsNumber: true })} />
           </FormField>

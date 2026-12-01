@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Organization\Models\Dependencia;
 use App\Modules\Organization\Models\Servidor;
+use App\Modules\Organization\Services\EquivalenciasCentroCosto;
 use App\Support\Enums\Rol;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -23,6 +24,8 @@ use Illuminate\Validation\ValidationException;
  */
 class PrepararActivacion
 {
+    public function __construct(private readonly EquivalenciasCentroCosto $equivalencias) {}
+
     /**
      * Propone roles para el servidor sin crear nada. Valida que sea activable:
      * servidor con DNI de 8 dígitos único en el proceso.
@@ -51,12 +54,20 @@ class PrepararActivacion
             ]);
         }
 
-        // Todo servidor activable recibe el rol de servidor (ámbito personal).
+        // Todo servidor activable recibe el rol de servidor en el centro de costo
+        // oficial; sin equivalencia confirmada conserva el origen técnico del SGD.
+        $dependenciaRolServidor = $servidor->dependencia_id;
+        if ($servidor->dependencia !== null && ! $servidor->dependencia->es_centro_costo) {
+            $destinos = $this->equivalencias->destinosSgd($servidor->proceso_transferencia_id);
+            $dependenciaRolServidor = $destinos[(string) $servidor->dependencia->codigo] ?? $dependenciaRolServidor;
+        }
+        $dependenciaOficial = Dependencia::find($dependenciaRolServidor);
+
         $roles = [[
             'rol' => Rol::SERVIDOR->value,
             'etiqueta' => Rol::SERVIDOR->etiqueta(),
-            'dependencia_id' => $servidor->dependencia_id,
-            'dependencia' => $servidor->dependencia?->nombre,
+            'dependencia_id' => $dependenciaRolServidor,
+            'dependencia' => $dependenciaOficial?->nombre,
         ]];
 
         // Dependencias que este servidor encarga (RN-01): responsable de centro

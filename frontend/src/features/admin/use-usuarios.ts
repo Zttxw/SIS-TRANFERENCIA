@@ -60,6 +60,28 @@ export function useAsignarRol() {
   })
 }
 
+export function useRestablecerPassword() {
+  return useMutation({
+    mutationFn: ({
+      userId,
+      password,
+      passwordConfirmation,
+    }: {
+      userId: number
+      password: string
+      passwordConfirmation: string
+    }) =>
+      usuariosService.restablecerPassword(userId, {
+        password,
+        password_confirmation: passwordConfirmation,
+      }),
+    onSuccess: () => {
+      toast.success('Contraseña restablecida y sesiones activas cerradas.')
+    },
+    onError: (error) => notificarError(error),
+  })
+}
+
 export function useRevocarRol() {
   const cliente = useQueryClient()
   return useMutation({
