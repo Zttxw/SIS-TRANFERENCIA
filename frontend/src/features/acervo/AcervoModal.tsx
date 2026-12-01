@@ -119,7 +119,13 @@ export function AcervoModal({
           </FormField>
         )}
 
-        <FormField label="Ubicación de unidades de conservación" htmlFor="ubi" requerido error={errors.ubicacion?.message}>
+        <FormField
+          label="Ubicación de unidades de conservación"
+          htmlFor="ubi"
+          requerido
+          error={errors.ubicacion?.message}
+          descripcion="Ingrese el número, código o descripción de la ubicación física."
+        >
           <Input id="ubi" placeholder="Ej. Estante 3, nivel 2" maxLength={255} {...register('ubicacion')} />
         </FormField>
 
