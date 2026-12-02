@@ -14,7 +14,7 @@ export interface AcervoDocumental {
   tipo: TipoAcervo
   serie_documental: string
   anio: number | null
-  folios: number | null
+  folios: string | null
   numero_documentos: number | null
   unidad_conservacion: string
   ubicacion: string | null
@@ -33,7 +33,7 @@ export interface GuardarAcervoPayload {
   dependencia_id: number
   serie_documental: string
   anio: number
-  folios: number
+  folios: string
   unidad_conservacion: string
   ubicacion: string
 }

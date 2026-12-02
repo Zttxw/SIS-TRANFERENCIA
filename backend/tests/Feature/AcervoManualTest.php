@@ -48,7 +48,7 @@ class AcervoManualTest extends TestCase
             'dependencia_id' => $this->dep->id,
             'serie_documental' => 'Oficios emitidos',
             'anio' => 2024,
-            'folios' => 250,
+            'folios' => '250',
             'unidad_conservacion' => 'Archivadores de Palanca',
             'ubicacion' => 'Estante 3, nivel 2',
         ];
@@ -75,13 +75,13 @@ class AcervoManualTest extends TestCase
     {
         $id = $this->postJson('/api/acervo', [...$this->serieFisica(), 'tipo' => 'digital', 'fuente' => 'sgd'])
             ->assertCreated()
-            ->assertJsonPath('data.folios', 250)
+            ->assertJsonPath('data.folios', '250')
             ->json('data.id');
 
         $this->assertDatabaseHas('acervo_documental', [
             'id' => $id, 'proceso_transferencia_id' => $this->proceso->id, 'tipo' => 'fisico',
             'fuente' => 'manual', 'serie_documental' => 'Oficios emitidos', 'anio' => 2024,
-            'folios' => 250, 'unidad_conservacion' => 'Archivadores de Palanca', 'ubicacion' => 'Estante 3, nivel 2',
+            'folios' => '250', 'unidad_conservacion' => 'Archivadores de Palanca', 'ubicacion' => 'Estante 3, nivel 2',
         ]);
     }
 
@@ -106,15 +106,41 @@ class AcervoManualTest extends TestCase
         $this->assertDatabaseCount('acervo_documental', 0);
     }
 
+    public function test_acepta_y_conserva_un_rango_de_folios_con_ceros_iniciales(): void
+    {
+        $id = $this->postJson('/api/acervo', [
+            ...$this->serieFisica(),
+            'folios' => '0000000124-0000000365',
+        ])->assertCreated()
+            ->assertJsonPath('data.folios', '0000000124 - 0000000365')
+            ->json('data.id');
+
+        $this->assertDatabaseHas('acervo_documental', [
+            'id' => $id,
+            'folios' => '0000000124 - 0000000365',
+        ]);
+    }
+
+    public function test_rechaza_un_rango_cuyo_folio_final_es_menor_que_el_inicial(): void
+    {
+        $this->postJson('/api/acervo', [
+            ...$this->serieFisica(),
+            'folios' => '0000000365 - 0000000124',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('folios');
+
+        $this->assertDatabaseCount('acervo_documental', 0);
+    }
+
     public function test_la_serie_fisica_se_corrige_sin_cambiar_de_centro_de_costo(): void
     {
         $id = $this->postJson('/api/acervo', $this->serieFisica())->assertCreated()->json('data.id');
 
-        $this->putJson('/api/acervo/'.$id, [...$this->serieFisica(), 'folios' => 300, 'anio' => 2025])->assertOk()
-            ->assertJsonPath('data.folios', 300)
+        $this->putJson('/api/acervo/'.$id, [...$this->serieFisica(), 'folios' => '300', 'anio' => 2025])->assertOk()
+            ->assertJsonPath('data.folios', '300')
             ->assertJsonPath('data.anio', 2025);
 
-        $this->assertDatabaseHas('acervo_documental', ['id' => $id, 'dependencia_id' => $this->dep->id, 'folios' => 300, 'anio' => 2025]);
+        $this->assertDatabaseHas('acervo_documental', ['id' => $id, 'dependencia_id' => $this->dep->id, 'folios' => '300', 'anio' => 2025]);
     }
 
     public function test_las_series_del_sgd_no_se_editan_ni_eliminan(): void
@@ -146,7 +172,7 @@ class AcervoManualTest extends TestCase
             'unidad_conservacion' => 'Archivo Digital', 'ubicacion' => 'Sistema de Gestión Documental (SGD)',
         ], $digital['grupos'][0]['series'][0]);
         $this->assertSame(['2024'], array_column($fisica['grupos'], 'anio'));
-        $this->assertSame(['serie_documental' => 'Oficios emitidos', 'cantidad' => 250], array_intersect_key(
+        $this->assertSame(['serie_documental' => 'Oficios emitidos', 'cantidad' => '250'], array_intersect_key(
             $fisica['grupos'][0]['series'][0], ['serie_documental' => true, 'cantidad' => true],
         ));
     }

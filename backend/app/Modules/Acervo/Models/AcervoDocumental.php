@@ -54,7 +54,7 @@ class AcervoDocumental extends BaseModel
     {
         return [
             'anio' => 'integer',
-            'folios' => 'integer',
+            'folios' => 'string',
             'numero_documentos' => 'integer',
             'tipo' => TipoAcervo::class,
         ];

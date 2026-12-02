@@ -17,7 +17,9 @@ const UNIDADES_OFICIALES: readonly string[] = UNIDADES_CONSERVACION.map((opcion)
 const acervoSchema = z.object({
   serie_documental: z.string().trim().min(2, 'La serie documental es requerida').max(255),
   anio: z.number({ message: 'Indique el año' }).int().min(1990, 'Año no válido').max(2100, 'Año no válido'),
-  folios: z.number({ message: 'Indique la cantidad de folios' }).int().min(1, 'Debe tener al menos 1 folio'),
+  folios: z.string().trim()
+    .min(1, 'Indique la cantidad o el rango de folios')
+    .regex(/^\d{1,10}(?:\s*-\s*\d{1,10})?$/, 'Ingrese una cantidad o rango válido'),
   unidad: z.string().min(1, 'El tipo de unidad de conservación es requerido'),
   unidad_otro: z.string().trim().max(100).optional(),
   ubicacion: z.string().trim().min(1, 'La ubicación es requerida').max(255),
@@ -71,7 +73,7 @@ export function AcervoModal({
     reset({
       serie_documental: acervo?.serie_documental ?? '',
       anio: acervo?.anio ?? undefined,
-      folios: acervo?.folios ?? undefined,
+      folios: acervo?.folios ?? '',
       ...unidadEnFormulario(acervo?.unidad_conservacion),
       ubicacion: acervo?.ubicacion ?? '',
     })
@@ -98,8 +100,14 @@ export function AcervoModal({
           <FormField label="Año" htmlFor="anio" requerido error={errors.anio?.message}>
             <Input id="anio" type="number" min={1990} max={2100} step={1} placeholder="2024" {...register('anio', { valueAsNumber: true })} />
           </FormField>
-          <FormField label="Folios" htmlFor="folios" requerido error={errors.folios?.message}>
-            <Input id="folios" type="number" min={1} step={1} {...register('folios', { valueAsNumber: true })} />
+          <FormField
+            label="Folios"
+            htmlFor="folios"
+            requerido
+            error={errors.folios?.message}
+            descripcion="Ingrese la cantidad o el rango. Ej.: 458 o 0000000124 - 0000000365."
+          >
+            <Input id="folios" type="text" placeholder="458 o 0000000124 - 0000000365" maxLength={50} {...register('folios')} />
           </FormField>
         </div>
 
