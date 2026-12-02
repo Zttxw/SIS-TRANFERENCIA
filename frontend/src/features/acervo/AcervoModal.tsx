@@ -105,9 +105,9 @@ export function AcervoModal({
             htmlFor="folios"
             requerido
             error={errors.folios?.message}
-            descripcion="Ingrese la cantidad o el rango. Ej.: 458 o 0000000124 - 0000000365."
+            descripcion="Ingrese la cantidad de folios. Ej.: 458."
           >
-            <Input id="folios" type="text" placeholder="458 o 0000000124 - 0000000365" maxLength={50} {...register('folios')} />
+            <Input id="folios" type="text" placeholder="458" maxLength={50} {...register('folios')} />
           </FormField>
         </div>
 
