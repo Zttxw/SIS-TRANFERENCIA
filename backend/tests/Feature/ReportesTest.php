@@ -10,10 +10,12 @@ use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Gestion\Models\InformeGestion;
 use App\Modules\Organization\Models\Dependencia;
 use App\Modules\Patrimonio\Models\BienPatrimonial;
+use App\Modules\Transferencia\Models\Entrega;
 use App\Modules\Transferencia\Models\FirmaBorrador;
 use App\Modules\Transferencia\Models\Observacion;
 use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Support\Enums\CalidadEtte;
+use App\Support\Enums\EstadoEntrega;
 use App\Support\Enums\EstadoObservacion;
 use App\Support\Enums\Rol;
 use Database\Seeders\RolesPermisosSeeder;
@@ -145,6 +147,37 @@ class ReportesTest extends TestCase
         $this->getJson('/api/reportes/matriz-anexos')->assertOk()
             ->assertJsonPath('data.filas.0.observaciones_vigentes', 1)
             ->assertJsonPath('data.metricas.observadas', 1);
+    }
+
+    public function test_la_matriz_expone_los_estados_vigentes_y_su_metrica(): void
+    {
+        $this->actuar(Rol::ETTS);
+        Entrega::create([
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dep->id,
+            'estado' => EstadoEntrega::ACTA_SUSCRITA,
+        ]);
+
+        $this->getJson('/api/reportes/matriz-anexos')->assertOk()
+            ->assertJsonPath('data.filas.0.estado_entrega', EstadoEntrega::ACTA_SUSCRITA->value)
+            ->assertJsonPath('data.metricas.acta_suscrita', 1)
+            ->assertJsonPath('data.metricas.remitidas', 0);
+    }
+
+    public function test_verificacion_por_cc_usa_la_firma_como_aprobacion(): void
+    {
+        $this->actuar(Rol::ETTS);
+        Entrega::create([
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dep->id,
+            'estado' => EstadoEntrega::ACTA_SUSCRITA,
+        ]);
+
+        $this->getJson('/api/reportes/verificacion')->assertOk()
+            ->assertJsonPath('data.resumen.centros_costo', 1)
+            ->assertJsonPath('data.resumen.aprobadas', 1)
+            ->assertJsonPath('data.filas.0.aprobada', true)
+            ->assertJsonPath('data.filas.0.anexos_faltantes', ['A02', 'A03-A', 'A03-B', 'A04', 'A05', 'A06']);
     }
 
     public function test_exportar_observaciones_en_pdf(): void

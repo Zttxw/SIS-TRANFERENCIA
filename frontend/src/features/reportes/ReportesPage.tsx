@@ -50,12 +50,14 @@ import {
   useConciliacionPatrimonial,
   useMatrizAnexos,
   useObservacionesReporte,
+  useVerificacionReporte,
 } from './use-reportes'
 import type {
   ClaveReporte,
   FilaConciliacion,
   FilaMatriz,
   FilaObservacion,
+  FilaVerificacion,
 } from '@/types/reportes'
 import type { EstadoObservacion } from '@/types/observaciones'
 
@@ -63,6 +65,7 @@ const TABS: { clave: ClaveReporte; etiqueta: string; icono: typeof BarChart3 }[]
   { clave: 'matriz-anexos', etiqueta: 'Matriz de anexos', icono: BarChart3 },
   { clave: 'conciliacion-patrimonial', etiqueta: 'Conciliación patrimonial', icono: Boxes },
   { clave: 'observaciones', etiqueta: 'Observaciones', icono: MessageSquareWarning },
+  { clave: 'verificacion', etiqueta: 'Verificación por CC', icono: ShieldCheck },
 ]
 
 /* Paleta institucional (MDSJ) */
@@ -166,25 +169,34 @@ function Presencia({ valor, dependenciaId, tipoDocumento, onVerAnexo }: Presenci
 /** Chip visual para estado de entrega */
 function BadgeEstado({ estado }: { estado: string }) {
   switch (estado) {
-    case 'consolidada':
+    case 'recibida_ette':
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-microdato font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-          Consolidada
+          Recibida por el ETTE
         </span>
       )
     case 'remitida':
+    case 'recibida_etts':
+    case 'remitida_ette':
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-microdato font-semibold bg-blue-100 text-blue-800 border border-blue-200">
           <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-          Remitida
+          {estado === 'recibida_etts' ? 'Recibida por el ETTS' : estado === 'remitida_ette' ? 'Enviada al ETTE' : 'Remitida'}
         </span>
       )
-    case 'observada':
+    case 'en_revision':
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-microdato font-semibold bg-amber-100 text-amber-800 border border-amber-200">
           <span className="h-1.5 w-1.5 rounded-full bg-amber-600" />
-          Observada
+          En revisión y firma
+        </span>
+      )
+    case 'acta_suscrita':
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-microdato font-semibold bg-cyan-100 text-cyan-800 border border-cyan-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-cyan-600" />
+          Acta suscrita
         </span>
       )
     default:
@@ -198,7 +210,7 @@ function BadgeEstado({ estado }: { estado: string }) {
 }
 
 /** Clasificación según Semáforo Institucional (Directiva N.° 001-2026-MDSJ/A)
- * - conforme (Verde): Entregado conforme (Consolidadas)
+ * - conforme (Verde): entrega remitida o documentos completamente suscritos
  * - en_plazo (Amarillo): Pendiente en el plazo (En formulación o revisión en plazo)
  * - vencido (Rojo): Se pasó de tiempo
  * Las observaciones del coordinador ETTE son constancia (D-07): no cambian el semáforo.
@@ -206,10 +218,15 @@ function BadgeEstado({ estado }: { estado: string }) {
 type EstadoSemaforo = 'conforme' | 'en_plazo' | 'vencido'
 
 function getEstadoSemaforo(f: FilaMatriz): EstadoSemaforo {
-  // 1. Verde: Entregado conforme (Consolidadas o entrega completa suscrita)
-  if (f.estado_entrega === 'consolidada' || f.anexos_firmados === CLAVES_ANEXOS_MATRIZ.length) {
+  // 1. Verde: entregado conforme o documentación completamente suscrita.
+  if (
+    ['remitida', 'recibida_etts', 'remitida_ette', 'recibida_ette'].includes(f.estado_entrega) ||
+    f.anexos_firmados === CLAVES_ANEXOS_MATRIZ.length
+  ) {
     return 'conforme'
   }
+
+  if (f.plazo_vencido) return 'vencido'
 
   // 3. Amarillo: Pendiente en el plazo (Inicia en amarillo para todas las dependencias en formulación o revisión)
   return 'en_plazo'
@@ -231,19 +248,17 @@ function ModalDetalleDependencia({
   const anexosCompletados = contarAnexosCompletos(fila)
 
   const porcentaje =
-    fila.estado_entrega === 'consolidada'
-      ? 100
-      : (fila.porcentaje_avance ?? Math.round((anexosCompletados / CLAVES_ANEXOS_MATRIZ.length) * 100))
+    fila.porcentaje_avance ?? Math.round((anexosCompletados / CLAVES_ANEXOS_MATRIZ.length) * 100)
 
   const colorBarra =
-    porcentaje === 100 || fila.estado_entrega === 'consolidada'
+    porcentaje === 100
       ? 'bg-emerald-600'
       : sem === 'vencido'
       ? 'bg-rose-600'
       : 'bg-amber-500'
 
   const colorTexto =
-    porcentaje === 100 || fila.estado_entrega === 'consolidada'
+    porcentaje === 100
       ? 'text-emerald-700'
       : sem === 'vencido'
       ? 'text-rose-700'
@@ -282,7 +297,7 @@ function ModalDetalleDependencia({
           <div className="flex items-center justify-between text-xs pt-1">
             <span className="text-muted-foreground font-medium">Avance global</span>
             <span className={cn('font-mono font-bold', colorTexto)}>
-              {porcentaje}% ({anexosCompletados}/5 anexos)
+              {porcentaje}% ({anexosCompletados}/{CLAVES_ANEXOS_MATRIZ.length} anexos)
             </span>
           </div>
           <div className="h-2 rounded-full bg-slate-100 overflow-hidden border border-border/60">
@@ -510,20 +525,18 @@ function MatrizView() {
         const sem = getEstadoSemaforo(f)
         const anexosCompletados = contarAnexosCompletos(f)
         const porcentaje =
-          f.estado_entrega === 'consolidada'
-            ? 100
-            : (f.porcentaje_avance ?? Math.round((anexosCompletados / CLAVES_ANEXOS_MATRIZ.length) * 100))
+          f.porcentaje_avance ?? Math.round((anexosCompletados / CLAVES_ANEXOS_MATRIZ.length) * 100)
 
         // Semáforo: Inicia en amarillo; al consolidar o 100% pasa a verde; si está fuera de plazo/vencido en rojo
         const colorBarra =
-          porcentaje === 100 || f.estado_entrega === 'consolidada'
+          porcentaje === 100
             ? 'bg-emerald-600'
             : sem === 'vencido'
             ? 'bg-rose-600'
             : 'bg-amber-500'
 
         const colorTexto =
-          porcentaje === 100 || f.estado_entrega === 'consolidada'
+          porcentaje === 100
             ? 'text-emerald-700'
             : sem === 'vencido'
             ? 'text-rose-700'
@@ -723,11 +736,11 @@ function MatrizView() {
           ======================================================== */}
       {(() => {
         const total = Number(metricas?.total_dependencias || filas.length) || 1
-        const consolidadas = Number(metricas?.consolidadas ?? filas.filter(f => f.estado_entrega === 'consolidada').length) || 0
+        const aprobadas = Number(metricas?.acta_suscrita ?? filas.filter(f => f.estado_entrega === 'acta_suscrita').length) || 0
         const remitidas = Number(metricas?.remitidas ?? filas.filter(f => f.estado_entrega === 'remitida').length) || 0
         const observadas = Number(metricas?.observadas ?? filas.filter(f => f.observaciones_vigentes > 0).length) || 0
         const borrador = Number(metricas?.borrador ?? filas.filter(f => !f.estado_entrega || f.estado_entrega === 'borrador').length) || 0
-        const pctAvance = Number(metricas?.porcentaje_avance ?? (total > 0 ? Math.round((consolidadas / total) * 100) : 0)) || 0
+        const pctAvance = Number(metricas?.porcentaje_avance ?? (total > 0 ? Math.round((remitidas / total) * 100) : 0)) || 0
 
 
         return (
@@ -746,19 +759,19 @@ function MatrizView() {
               </CardContent>
             </Card>
 
-            {/* Consolidadas */}
+            {/* Actas suscritas */}
             <Card className="border border-emerald-200/70 shadow-2xs bg-emerald-50/50">
               <CardContent className="p-2.5 sm:p-3">
                 <div className="flex items-center justify-between text-emerald-800">
-                  <span className="text-[10px] font-bold uppercase tracking-wider">Consolidadas</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider">Acta suscrita</span>
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                 </div>
                 <div className="mt-1 flex items-baseline gap-1 font-mono">
-                  <span className="text-xl sm:text-2xl font-black text-emerald-700">{consolidadas}</span>
+                  <span className="text-xl sm:text-2xl font-black text-emerald-700">{aprobadas}</span>
                   <span className="text-[11px] font-semibold text-emerald-700/70">/ {total}</span>
                 </div>
                 <p className="text-[11px] text-emerald-800 font-medium mt-0.5 truncate">
-                  {total > 0 ? Math.round((consolidadas / total) * 100) : 0}% conformes
+                  {total > 0 ? Math.round((aprobadas / total) * 100) : 0}% aprobadas
                 </p>
               </CardContent>
             </Card>
@@ -825,7 +838,7 @@ function MatrizView() {
                   {pctAvance}%
                 </div>
                 <p className="text-[11px] text-sky-700 mt-0.5 font-medium truncate">
-                  {consolidadas} de {total} cerradas
+                  {remitidas} de {total} remitidas
                 </p>
               </CardContent>
             </Card>
@@ -1040,6 +1053,7 @@ function MatrizView() {
                 <option value="sin_a03b">Falta A03-B Acervo digital</option>
                 <option value="sin_a04">Falta A04 Patrimonio</option>
                 <option value="sin_a05">Falta A05 Personal</option>
+                <option value="sin_a06">Falta A06 No patrimonial</option>
                 <option value="con_obs">Con observaciones del coordinador</option>
               </select>
             </div>
@@ -1048,14 +1062,14 @@ function MatrizView() {
 
         <CardContent className="p-0">
           <DataTable<FilaMatriz>
-            columnas={columnas}
+            columnas={columnas.map((columna) => ({ ...columna, ocultarEnMovil: false }))}
             filas={filasFiltradas}
             rowKey={(f) => f.dependencia_id}
             loading={isLoading}
             error={error}
             onReintentar={() => refetch()}
             onRowClick={(f) => navigate(`/anexos-entidad?dependenciaId=${f.dependencia_id}`)}
-            tableClassName="table-fixed sm:table-auto"
+            tableClassName="min-w-[1180px] table-auto"
             vacio={{
               titulo: 'No se encontraron dependencias con los filtros seleccionados',
               descripcion: 'Pruebe ajustando el término de búsqueda o cambiando el filtro de estado.',
@@ -1743,6 +1757,65 @@ function ObservacionesView() {
   )
 }
 
+function VerificacionView() {
+  const { data, isLoading, error, refetch } = useVerificacionReporte()
+  const [busqueda, setBusqueda] = useState('')
+  const texto = busqueda.toLowerCase().trim()
+  const filas = (data?.filas ?? []).filter((fila) =>
+    texto === '' || [fila.codigo, fila.nombre, fila.estado_etiqueta].some((valor) => valor.toLowerCase().includes(texto)),
+  )
+
+  const columnas: ColumnaTabla<FilaVerificacion>[] = [
+    { id: 'codigo', header: 'Código', cell: (fila) => <span className="font-mono font-bold text-primary">[{fila.codigo}]</span> },
+    { id: 'nombre', header: 'Centro de costo', cell: (fila) => <span className="font-medium uppercase">{fila.nombre}</span> },
+    { id: 'estado', header: 'Estado', cell: (fila) => <BadgeEstado estado={fila.estado_entrega} /> },
+    { id: 'faltantes', header: 'Anexos faltantes', cell: (fila) => <span>{fila.anexos_faltantes.join(', ') || '—'}</span> },
+    { id: 'bienes', header: 'Bienes sin conformidad', align: 'right', cell: (fila) => <span className="font-mono">{fila.bienes_sin_conformidad}</span> },
+    { id: 'observaciones', header: 'Obs.', align: 'right', cell: (fila) => <span className="font-mono">{fila.observaciones}</span> },
+    { id: 'aprobada', header: 'Aprobación ETTE', align: 'center', cell: (fila) => (
+      <span className={cn('rounded-full px-2 py-0.5 text-microdato font-semibold', fila.aprobada ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600')}>
+        {fila.aprobada ? 'Aprobada' : 'Pendiente'}
+      </span>
+    ) },
+  ]
+
+  const resumen = data?.resumen
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {[
+          ['Centros de costo', resumen?.centros_costo ?? 0],
+          ['Sin presentar', resumen?.sin_presentar ?? 0],
+          ['En revisión', resumen?.en_revision ?? 0],
+          ['Aprobadas', resumen?.aprobadas ?? 0],
+          ['Remitidas', resumen?.remitidas ?? 0],
+        ].map(([etiqueta, valor]) => (
+          <Card key={String(etiqueta)} className="border shadow-xs">
+            <CardContent className="p-3">
+              <p className="text-microdato font-bold uppercase text-muted-foreground">{etiqueta}</p>
+              <p className="mt-1 font-mono text-2xl font-extrabold">{valor}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+      <div className="relative max-w-md">
+        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+        <Input value={busqueda} onChange={(event) => setBusqueda(event.target.value)} placeholder="Buscar centro de costo o estado..." className="h-8 pl-8 text-xs" />
+      </div>
+      <DataTable<FilaVerificacion>
+        columnas={columnas}
+        filas={filas}
+        rowKey={(fila) => fila.dependencia_id}
+        loading={isLoading}
+        error={error}
+        onReintentar={() => refetch()}
+        vacio={{ titulo: 'Sin centros de costo', descripcion: 'No hay resultados para el ámbito o filtro seleccionado.' }}
+      />
+    </div>
+  )
+}
+
 /* =========================================================================
    COMPONENTE PRINCIPAL: REPORTES PAGE
    ========================================================================= */
@@ -1799,6 +1872,7 @@ export function ReportesPage() {
       {tab === 'matriz-anexos' && <MatrizView />}
       {tab === 'conciliacion-patrimonial' && <ConciliacionView />}
       {tab === 'observaciones' && <ObservacionesView />}
+      {tab === 'verificacion' && <VerificacionView />}
     </div>
   )
 }

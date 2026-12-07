@@ -11,6 +11,7 @@ use App\Modules\Transferencia\Models\FirmaSesion;
 use App\Modules\Transferencia\Models\Observacion;
 use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Modules\Transferencia\Services\TransferenciaService;
+use App\Support\Enums\EstadoEntrega;
 use App\Support\Enums\EstadoObservacion;
 use Illuminate\Support\Carbon;
 
@@ -71,11 +72,10 @@ class ReportesService
             ->map(fn ($items) => $items->pluck('tipo_documento')->flip()->all())
             ->all();
 
-        $resolverEstadoAnexo = function (int $depId, string $tipo, string $estadoEntrega) use ($borradores, $firmadas, $documentosFirmados): string {
-            // 1. Si la entrega general está consolidada o el documento está suscrito/formalizado => 'firmado' (Entregado)
+        $resolverEstadoAnexo = function (int $depId, string $tipo) use ($borradores, $firmadas, $documentosFirmados): string {
+            // 1. Si el documento está suscrito o formalizado => 'firmado' (Entregado).
             if (
-                $estadoEntrega === 'consolidada'
-                || isset($firmadas[$depId][$tipo])
+                isset($firmadas[$depId][$tipo])
                 || isset($documentosFirmados[$depId][$tipo])
             ) {
                 return 'firmado';
@@ -95,20 +95,18 @@ class ReportesService
             $depId = (int) ($dep['id'] ?? 0);
             $estadoEntrega = (string) ($dep['estado_entrega'] ?? 'borrador');
 
-            $estado02 = $resolverEstadoAnexo($depId, 'anexo02', $estadoEntrega);
-            $estado03a = $resolverEstadoAnexo($depId, 'anexo03a', $estadoEntrega);
-            $estado03b = $resolverEstadoAnexo($depId, 'anexo03b', $estadoEntrega);
-            $estado04 = $resolverEstadoAnexo($depId, 'anexo04', $estadoEntrega);
-            $estado05 = $resolverEstadoAnexo($depId, 'anexo05', $estadoEntrega);
-            $estado06 = $resolverEstadoAnexo($depId, 'anexo06', $estadoEntrega);
+            $estado02 = $resolverEstadoAnexo($depId, 'anexo02');
+            $estado03a = $resolverEstadoAnexo($depId, 'anexo03a');
+            $estado03b = $resolverEstadoAnexo($depId, 'anexo03b');
+            $estado04 = $resolverEstadoAnexo($depId, 'anexo04');
+            $estado05 = $resolverEstadoAnexo($depId, 'anexo05');
+            $estado06 = $resolverEstadoAnexo($depId, 'anexo06');
 
             $estados = [$estado02, $estado03a, $estado03b, $estado04, $estado05, $estado06];
             $completados = count(array_filter($estados, fn ($s) => in_array($s, ['generado', 'firmado'], true)));
             $firmadosCount = count(array_filter($estados, fn ($s) => $s === 'firmado'));
 
-            $porcentajeAvance = $estadoEntrega === 'consolidada'
-                ? 100
-                : (int) round(($completados / count($estados)) * 100);
+            $porcentajeAvance = (int) round(($completados / count($estados)) * 100);
 
             $encargadoNombre = null;
             if (! empty($dep['encargado']) && is_array($dep['encargado'])) {
@@ -133,6 +131,7 @@ class ReportesService
                 'anexos_completados' => $completados,
                 'anexos_firmados' => $firmadosCount,
                 'porcentaje_avance' => $porcentajeAvance,
+                'plazo_vencido' => (bool) ($dep['plazo']['vencido'] ?? false),
                 'observaciones_vigentes' => (int) ($dep['observaciones'] ?? 0),
                 'patrimonio_total' => (int) ($dep['patrimonio_total'] ?? 0),
                 'patrimonio_confirmados' => (int) ($dep['patrimonio_confirmados'] ?? 0),
@@ -141,15 +140,15 @@ class ReportesService
         }
 
         $totalDeps = count($filas);
-        $consolidadasCount = (int) ($tablero['metricas']['consolidadas'] ?? count(array_filter($filas, fn ($f) => $f['estado_entrega'] === 'consolidada')));
         $remitidasCount = (int) ($tablero['metricas']['remitidas'] ?? count(array_filter($filas, fn ($f) => $f['estado_entrega'] === 'remitida')));
         $observadasCount = count(array_filter($filas, fn (array $f): bool => $f['observaciones_vigentes'] > 0));
         $borradorCount = (int) ($tablero['metricas']['borrador'] ?? count(array_filter($filas, fn ($f) => in_array($f['estado_entrega'], ['borrador', null, ''], true))));
-        $porcentajeAvanceGlobal = $totalDeps > 0 ? (float) round(($consolidadasCount / $totalDeps) * 100, 1) : 0.0;
+        $porcentajeAvanceGlobal = $totalDeps > 0 ? (float) round(($remitidasCount / $totalDeps) * 100, 1) : 0.0;
 
         $metricas = [
             'total_dependencias' => $totalDeps,
-            'consolidadas' => $consolidadasCount,
+            'en_revision' => (int) ($tablero['metricas']['en_revision'] ?? 0),
+            'acta_suscrita' => (int) ($tablero['metricas']['acta_suscrita'] ?? 0),
             'remitidas' => $remitidasCount,
             'observadas' => $observadasCount,
             'borrador' => $borradorCount,
@@ -166,6 +165,54 @@ class ReportesService
         return [
             'generado_en' => Carbon::now()->format('d/m/Y H:i'),
             'metricas' => $metricas,
+            'filas' => $filas,
+        ];
+    }
+
+    /**
+     * Resultado de la verificación por centro de costo (RF-55, D-13). La firma
+     * del lado ETTE constituye la aprobación; ya no existe una aceptación
+     * independiente en la entrega.
+     *
+     * @param  list<int>|null  $dependenciaIds
+     * @return array{generado_en: string, resumen: array<string, int>, filas: list<array<string, mixed>>}
+     */
+    public function verificacion(?array $dependenciaIds = null): array
+    {
+        $matriz = $this->matrizAnexos($dependenciaIds);
+        $filas = array_map(function (array $fila): array {
+            $anexos = [
+                'A02' => $fila['anexo_02'],
+                'A03-A' => $fila['anexo_03a'],
+                'A03-B' => $fila['anexo_03b'],
+                'A04' => $fila['anexo_04'],
+                'A05' => $fila['anexo_05'],
+                'A06' => $fila['anexo_06'],
+            ];
+            $estado = EstadoEntrega::from($fila['estado_entrega']);
+
+            return [
+                'dependencia_id' => $fila['dependencia_id'],
+                'codigo' => $fila['codigo'],
+                'nombre' => $fila['nombre'],
+                'estado_entrega' => $estado->value,
+                'estado_etiqueta' => $estado->etiqueta(),
+                'anexos_faltantes' => array_keys(array_filter($anexos, fn (mixed $valor): bool => $valor === 'no_generado')),
+                'bienes_sin_conformidad' => max(0, $fila['patrimonio_total'] - $fila['patrimonio_confirmados']),
+                'observaciones' => $fila['observaciones_vigentes'],
+                'aprobada' => $estado === EstadoEntrega::ACTA_SUSCRITA || $estado->fueRemitida(),
+            ];
+        }, $matriz['filas']);
+
+        return [
+            'generado_en' => $matriz['generado_en'],
+            'resumen' => [
+                'centros_costo' => count($filas),
+                'sin_presentar' => count(array_filter($filas, fn (array $fila): bool => $fila['estado_entrega'] === EstadoEntrega::BORRADOR->value)),
+                'en_revision' => count(array_filter($filas, fn (array $fila): bool => $fila['estado_entrega'] === EstadoEntrega::EN_REVISION->value)),
+                'aprobadas' => count(array_filter($filas, fn (array $fila): bool => $fila['aprobada'])),
+                'remitidas' => count(array_filter($filas, fn (array $fila): bool => EstadoEntrega::from($fila['estado_entrega'])->fueRemitida())),
+            ],
             'filas' => $filas,
         ];
     }
