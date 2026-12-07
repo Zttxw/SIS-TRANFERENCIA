@@ -7,14 +7,34 @@ import type { EstadoObservacion } from './observaciones'
 export type ClaveReporte = 'matriz-anexos' | 'conciliacion-patrimonial' | 'observaciones' | 'verificacion'
 export type FormatoExport = 'excel' | 'pdf'
 
+export interface FilaVerificacion {
+  dependencia_id: number
+  codigo: string
+  nombre: string
+  estado_entrega: string
+  estado_etiqueta: string
+  anexos_faltantes: string[]
+  bienes_sin_conformidad: number
+  observaciones: number
+  aprobada: boolean
+}
+
 export interface ReporteVerificacion {
-  generado_en?: string
-  [key: string]: unknown
+  generado_en: string
+  resumen: {
+    centros_costo: number
+    sin_presentar: number
+    en_revision: number
+    aprobadas: number
+    remitidas: number
+  }
+  filas: FilaVerificacion[]
 }
 
 export interface MetricasMatriz {
   total_dependencias: number
-  consolidadas: number
+  en_revision: number
+  acta_suscrita: number
   remitidas: number
   observadas: number
   borrador: number
@@ -46,6 +66,7 @@ export interface FilaMatriz {
   anexos_completados?: number
   anexos_firmados?: number
   porcentaje_avance?: number
+  plazo_vencido?: boolean
   /** Observaciones vigentes del coordinador ETTE (constancia en el Acta 07). */
   observaciones_vigentes: number
   patrimonio_total: number

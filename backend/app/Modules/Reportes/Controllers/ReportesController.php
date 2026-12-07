@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Reportes\Excel\ConciliacionPatrimonialExport;
 use App\Modules\Reportes\Excel\MatrizAnexosExport;
 use App\Modules\Reportes\Excel\ObservacionesExport;
+use App\Modules\Reportes\Excel\VerificacionExport;
 use App\Modules\Reportes\Services\ReportesService;
 use App\Support\Concerns\AutorizaAmbito;
 use App\Support\Http\ApiResponse;
@@ -20,8 +21,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Módulo de Reportes (F5). Expone tres consolidados de la transferencia (matriz
- * de anexos, conciliación patrimonial, observaciones) en JSON para la vista y en
+ * Módulo de Reportes (F5). Expone los consolidados de la transferencia (matriz
+ * de anexos, conciliación patrimonial, observaciones y verificación) para la vista y en
  * Excel/PDF para descarga. Todo acotado al ámbito del usuario: los listados usan
  * `idsDependenciaEnAmbito` (null = visión global para admin/ETTS/ETTE).
  */
@@ -34,6 +35,7 @@ class ReportesController extends Controller
         'matriz-anexos' => 'Reporte — Matriz de Anexos y Avance por Dependencia',
         'conciliacion-patrimonial' => 'Reporte — Conciliación Patrimonial (SIGA)',
         'observaciones' => 'Reporte — Observaciones por Dependencia',
+        'verificacion' => 'Reporte — Verificación por Centro de Costo',
     ];
 
     public function __construct(
@@ -94,6 +96,7 @@ class ReportesController extends Controller
             'matriz-anexos' => $this->reportes->matrizAnexos($ambito),
             'conciliacion-patrimonial' => $this->reportes->conciliacionPatrimonial($ambito),
             'observaciones' => $this->reportes->observaciones($ambito),
+            'verificacion' => $this->reportes->verificacion($ambito),
         };
     }
 
@@ -104,6 +107,7 @@ class ReportesController extends Controller
             'matriz-anexos' => new MatrizAnexosExport($datos),
             'conciliacion-patrimonial' => new ConciliacionPatrimonialExport($datos),
             'observaciones' => new ObservacionesExport($datos),
+            'verificacion' => new VerificacionExport($datos),
         };
     }
 
@@ -164,6 +168,20 @@ class ReportesController extends Controller
                     'Vigentes' => $datos['resumen']['registradas'],
                     'Retiradas' => $datos['resumen']['retiradas'],
                     'CC observados' => $datos['resumen']['centros_observados'],
+                ],
+            ],
+            'verificacion' => [
+                ['Código', 'Centro de costo', 'Estado', 'Anexos faltantes', 'Bienes sin conformidad', 'Observaciones', 'Aprobada'],
+                array_map(fn (array $f): array => [
+                    $f['codigo'], $f['nombre'], $f['estado_etiqueta'],
+                    implode(', ', $f['anexos_faltantes']) ?: '—', $f['bienes_sin_conformidad'],
+                    $f['observaciones'], $f['aprobada'] ? 'Sí' : 'No',
+                ], $datos['filas']),
+                [
+                    'Centros de costo' => $datos['resumen']['centros_costo'],
+                    'En revisión' => $datos['resumen']['en_revision'],
+                    'Aprobadas' => $datos['resumen']['aprobadas'],
+                    'Remitidas' => $datos['resumen']['remitidas'],
                 ],
             ],
         };
