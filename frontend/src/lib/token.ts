@@ -16,6 +16,7 @@ const STORAGE_KEY = 'sistransfer.token'
 const SESSION_COOKIE_KEY = 'sistransfer_activa'
 const ACTIVIDAD_KEY = 'sistransfer.ultima_actividad'
 const MOTIVO_CIERRE_KEY = 'sistransfer.motivo_cierre'
+const CAMBIO_PASSWORD_POSPUESTO_KEY = 'sistransfer.cambio_password_pospuesto'
 
 export const TIEMPO_MAXIMO_INACTIVIDAD_MS = 60 * 60 * 1000 // 1 hora en ms
 
@@ -131,8 +132,29 @@ export function limpiarToken(): void {
   try {
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(ACTIVIDAD_KEY)
+    localStorage.removeItem(CAMBIO_PASSWORD_POSPUESTO_KEY)
     eliminarCookieSesion()
   } catch {
     /* no-op */
+  }
+}
+
+/**
+ * El titular pospuso («Más tarde») el cambio de su contraseña inicial: no se le
+ * vuelve a ofrecer hasta su próximo inicio de sesión.
+ */
+export function posponerCambioPassword(): void {
+  try {
+    localStorage.setItem(CAMBIO_PASSWORD_POSPUESTO_KEY, '1')
+  } catch {
+    /* no-op */
+  }
+}
+
+export function cambioPasswordPospuesto(): boolean {
+  try {
+    return localStorage.getItem(CAMBIO_PASSWORD_POSPUESTO_KEY) === '1'
+  } catch {
+    return false
   }
 }

@@ -67,6 +67,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::put('/auth/password', [AuthController::class, 'cambiarPassword'])->middleware('throttle:10,1');
 
     Route::get('/user', fn (Request $request) => $request->user());
 
@@ -88,6 +89,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Padrón de servidores y activación de cuentas (plan §7.1). Administración.
     Route::middleware('permiso:usuarios.gestionar')->group(function () {
         Route::get('/servidores', [ActivacionController::class, 'index']);
+        Route::post('/servidores/activar-responsables', [ActivacionController::class, 'activarResponsables']);
         Route::post('/servidores/{servidor}/preparar-activacion', [ActivacionController::class, 'preparar']);
         Route::post('/servidores/{servidor}/activar', [ActivacionController::class, 'activar']);
     });

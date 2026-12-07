@@ -14,6 +14,8 @@ export interface AuthContextValue {
   tiene: (permiso: Permiso) => boolean
   iniciarSesion: (payload: LoginPayload) => Promise<void>
   cerrarSesion: () => Promise<void>
+  /** Reemplaza el perfil en memoria (p. ej. tras cambiar la contraseña). */
+  actualizarUsuario: (perfil: Usuario) => void
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

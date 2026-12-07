@@ -1,10 +1,12 @@
-import { ChevronDown, ChevronRight, FolderTree, LogOut, Menu, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, FolderTree, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigation } from 'react-router-dom'
 
 import { useAuth } from '@/auth/hooks'
 import { Button } from '@/components/ui/button'
+import { CambiarPasswordDialog } from '@/features/auth/CambiarPasswordDialog'
 import { DependenciaSelector } from '@/features/organization/DependenciaSelector'
+import { cambioPasswordPospuesto, posponerCambioPassword } from '@/lib/token'
 import { cn } from '@/lib/utils'
 
 import { ITEMS_NAV } from './navegacion'
@@ -41,6 +43,11 @@ export function AppLayout() {
   const location = useLocation()
   const navigation = useNavigation()
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const [cambioPasswordAbierto, setCambioPasswordAbierto] = useState(false)
+  const [pospuesto, setPospuesto] = useState(cambioPasswordPospuesto)
+  // Primera sesión con la contraseña inicial (DNI): se ofrece cambiarla al
+  // ingresar; «Más tarde» la pospone hasta el próximo inicio de sesión.
+  const ofrecerCambioInicial = usuario?.debe_cambiar_password === true && !pospuesto
 
   // Rutas de anexos para detectar estado activo (Anexos 01 al 07)
   const rutasAnexos = [
@@ -295,6 +302,17 @@ export function AppLayout() {
             <Button
               variant="outline"
               size="sm"
+              onClick={() => setCambioPasswordAbierto(true)}
+              className="text-xs gap-1.5"
+              aria-label="Cambiar contraseña"
+              title="Cambiar contraseña"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span className="hidden lg:inline">Contraseña</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => void cerrarSesion()}
               className="text-xs gap-1.5 hover:bg-danger-soft hover:text-danger-fg hover:border-danger-border transition-colors"
             >
@@ -308,6 +326,17 @@ export function AppLayout() {
           {navigation.state !== 'idle' && <p role="status" className="mb-3 text-xs text-muted-foreground">Cargando módulo…</p>}
           <Outlet />
         </main>
+        <CambiarPasswordDialog
+          open={cambioPasswordAbierto || ofrecerCambioInicial}
+          esPrimeraSesion={!cambioPasswordAbierto && ofrecerCambioInicial}
+          onClose={() => {
+            if (!cambioPasswordAbierto && usuario?.debe_cambiar_password) {
+              posponerCambioPassword()
+              setPospuesto(true)
+            }
+            setCambioPasswordAbierto(false)
+          }}
+        />
       </div>
     </div>
   )

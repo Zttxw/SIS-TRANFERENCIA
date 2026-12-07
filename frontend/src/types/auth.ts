@@ -48,6 +48,9 @@ export interface Usuario {
   nombre: string
   email: string | null
   activo: boolean
+  /** La contraseña es la inicial asignada al activar (p. ej. el DNI): se
+   *  invita a cambiarla en la primera sesión. */
+  debe_cambiar_password?: boolean
   es_global?: boolean
   dependencias_ambito?: number[] | null
   modulos?: ModulosHabilitados
@@ -61,6 +64,12 @@ export interface LoginPayload {
   /** Nombre del dispositivo para el token Sanctum. El backend lo lee como
    *  `dispositivo` (LoginRequest); por defecto 'api'. */
   dispositivo?: string
+}
+
+export interface CambiarPasswordPayload {
+  password_actual: string
+  password: string
+  password_confirmation: string
 }
 
 export interface LoginResponse {

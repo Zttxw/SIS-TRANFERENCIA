@@ -57,6 +57,28 @@ class AuthController extends Controller
     }
 
     /**
+     * El titular cambia su propia contraseña; las demás sesiones se cierran.
+     */
+    public function cambiarPassword(Request $request): JsonResponse
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+
+        $datos = $request->validate([
+            'password_actual' => ['required', 'string', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:password_actual', 'not_in:'.$usuario->dni],
+        ], [
+            'password_actual.current_password' => 'La contraseña actual no es correcta.',
+            'password.different' => 'La nueva contraseña debe ser distinta de la actual.',
+            'password.not_in' => 'La nueva contraseña no puede ser su DNI.',
+        ]);
+
+        $this->auth->cambiarPassword($usuario, $datos['password']);
+
+        return ApiResponse::success($this->perfil($usuario), 'Contraseña actualizada.');
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function perfil(User $usuario): array
@@ -74,6 +96,7 @@ class AuthController extends Controller
             'nombre' => $usuario->name,
             'email' => $usuario->email,
             'activo' => $usuario->activo,
+            'debe_cambiar_password' => $usuario->debe_cambiar_password,
             'es_global' => $usuario->tieneAmbitoGlobal(),
             'modulos' => config('modulos'),
             'dependencias_ambito' => $usuario->dependenciasEnAmbito(),

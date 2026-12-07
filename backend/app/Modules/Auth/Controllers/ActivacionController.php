@@ -10,6 +10,7 @@ use App\Modules\Auth\Services\PrepararActivacion;
 use App\Modules\Organization\Models\Servidor;
 use App\Support\Enums\Permiso;
 use App\Support\Http\ApiResponse;
+use App\Support\Services\ContextoTransferencia;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -76,6 +77,22 @@ class ActivacionController extends Controller
             ['user_id' => $usuario->id, 'dni' => $usuario->dni, 'nombre' => $usuario->name],
             'Cuenta activada.',
             201,
+        );
+    }
+
+    /**
+     * Activa las cuentas de todos los responsables de centro de costo sin
+     * cuenta del proceso abierto; la contraseña inicial de cada uno es su DNI.
+     */
+    public function activarResponsables(Request $request, ContextoTransferencia $contexto): JsonResponse
+    {
+        $this->autorizar($request);
+
+        $resultado = $this->activacion->activarResponsables($contexto->procesoActivoId());
+
+        return ApiResponse::success(
+            $resultado,
+            sprintf('%d cuenta(s) activada(s), %d omitida(s).', count($resultado['activadas']), count($resultado['omitidas'])),
         );
     }
 

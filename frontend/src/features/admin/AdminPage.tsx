@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   UserCheck,
   UserCog,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react'
@@ -22,14 +23,16 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { useConfirm } from '@/components/ui/confirm-dialog'
+import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Pagination } from '@/components/ui/pagination'
 import { Spinner } from '@/components/ui/spinner'
 import { ActivarCuentaModal } from './ActivarCuentaModal'
 import { EquivalenciasTab } from './EquivalenciasTab'
 import { UsuariosRolesTab } from './UsuariosRolesTab'
-import { useServidores } from './use-admin'
-import type { ServidorPadronItem } from '@/types/admin'
+import { useActivarResponsables, useServidores } from './use-admin'
+import type { ResultadoActivacionResponsables, ServidorPadronItem } from '@/types/admin'
 
 export function AdminPage() {
   const puedeGestionarUsuarios = usePermiso(PERMISOS.GestionarUsuarios)
@@ -164,6 +167,20 @@ function PadronTab() {
   const [pagina, setPagina] = useState(1)
   const [filtroEstado, setFiltroEstado] = useState<'todos' | 'con_cuenta' | 'sin_cuenta'>('todos')
   const [servidorParaActivar, setServidorParaActivar] = useState<ServidorPadronItem | null>(null)
+  const [resultadoMasivo, setResultadoMasivo] = useState<ResultadoActivacionResponsables | null>(null)
+  const confirmar = useConfirm()
+  const activarResponsables = useActivarResponsables()
+
+  const handleActivarResponsables = async () => {
+    const ok = await confirmar({
+      title: 'Activar cuentas de responsables',
+      description:
+        'Se creará la cuenta de cada responsable de centro de costo que aún no la tenga, con su DNI como contraseña inicial. Al ingresar se les invitará a cambiarla. Las cuentas existentes no se modifican.',
+      confirmText: 'Activar cuentas',
+    })
+    if (!ok) return
+    activarResponsables.mutate(undefined, { onSuccess: setResultadoMasivo })
+  }
 
   const { data: servidoresData, isLoading, error } = useServidores({
     buscar,
@@ -258,6 +275,27 @@ function PadronTab() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Activación masiva de responsables de centro de costo */}
+      <Card className="shadow-sm">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground">Cuentas de responsables de centro de costo</p>
+            <p className="text-xs text-muted-foreground">
+              Activa a todos los responsables sin cuenta. Contraseña inicial: su DNI (se les invita a cambiarla al ingresar).
+            </p>
+          </div>
+          <Button
+            size="sm"
+            className="shrink-0 gap-1.5 text-xs"
+            onClick={() => void handleActivarResponsables()}
+            loading={activarResponsables.isPending}
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            Activar responsables
+          </Button>
+        </CardContent>
+      </Card>
 
       {/* Barra de Búsqueda y Filtros */}
       <Card className="shadow-sm">
@@ -467,6 +505,58 @@ function PadronTab() {
           />
         )}
       </Card>
+
+      {/* Resultado de la activación masiva */}
+      <Dialog
+        open={resultadoMasivo !== null}
+        onClose={() => setResultadoMasivo(null)}
+        title="Resultado de la activación"
+        description={
+          resultadoMasivo
+            ? `${resultadoMasivo.activadas.length} cuenta(s) activada(s), ${resultadoMasivo.omitidas.length} omitida(s).`
+            : undefined
+        }
+      >
+        {resultadoMasivo && (
+          <div className="space-y-4 text-xs">
+            {resultadoMasivo.activadas.length === 0 && resultadoMasivo.omitidas.length === 0 && (
+              <p className="text-muted-foreground">Todos los responsables de centro de costo ya tenían cuenta.</p>
+            )}
+            {resultadoMasivo.omitidas.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="font-semibold text-warning-fg">No se pudieron activar</p>
+                <ul className="divide-y rounded-md border">
+                  {resultadoMasivo.omitidas.map((fila) => (
+                    <li key={fila.servidor_id} className="px-3 py-2">
+                      <span className="font-medium text-foreground">{fila.nombre}</span>{' '}
+                      <span className="font-mono text-muted-foreground">DNI {fila.dni}</span>
+                      <span className="block text-muted-foreground">{fila.motivo}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {resultadoMasivo.activadas.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="font-semibold text-success-fg">Activadas</p>
+                <ul className="max-h-60 divide-y overflow-y-auto rounded-md border">
+                  {resultadoMasivo.activadas.map((fila) => (
+                    <li key={fila.servidor_id} className="px-3 py-2">
+                      <span className="font-medium text-foreground">{fila.nombre}</span>{' '}
+                      <span className="font-mono text-muted-foreground">DNI {fila.dni}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => setResultadoMasivo(null)}>
+                Entendido
+              </Button>
+            </div>
+          </div>
+        )}
+      </Dialog>
 
       {/* Modal de Activación */}
       <ActivarCuentaModal

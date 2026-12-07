@@ -5,6 +5,7 @@ import type {
   FiltrosServidores,
   PropuestaActivacion,
   ResultadoActivacion,
+  ResultadoActivacionResponsables,
   ServidorPadronItem,
 } from '@/types/admin'
 
@@ -48,6 +49,17 @@ export const adminService = {
     const res = await api.post<ApiSuccess<ResultadoActivacion>>(
       `/servidores/${servidorId}/activar`,
       payload
+    )
+    return res.data.data
+  },
+
+  /**
+   * Activa las cuentas de los responsables de centro de costo que aún no la
+   * tienen; la contraseña inicial de cada uno es su DNI.
+   */
+  async activarResponsables(): Promise<ResultadoActivacionResponsables> {
+    const res = await api.post<ApiSuccess<ResultadoActivacionResponsables>>(
+      '/servidores/activar-responsables'
     )
     return res.data.data
   },

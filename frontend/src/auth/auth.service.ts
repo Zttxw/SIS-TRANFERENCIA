@@ -6,7 +6,7 @@
 import { api } from '@/lib/api'
 import { obtenerToken } from '@/lib/token'
 import type { ApiSuccess } from '@/types/api'
-import type { LoginPayload, LoginResponse, Usuario } from '@/types/auth'
+import type { CambiarPasswordPayload, LoginPayload, LoginResponse, Usuario } from '@/types/auth'
 
 export async function login(payload: LoginPayload): Promise<LoginResponse> {
   const { data } = await api.post<ApiSuccess<LoginResponse>>(
@@ -19,6 +19,12 @@ export async function login(payload: LoginPayload): Promise<LoginResponse> {
 
 export async function me(signal?: AbortSignal): Promise<Usuario> {
   const { data } = await api.get<ApiSuccess<Usuario>>('/auth/me', { signal, timeout: 15000 })
+  return data.data
+}
+
+/** Cambia la contraseña del titular; devuelve el perfil actualizado. */
+export async function cambiarPassword(payload: CambiarPasswordPayload): Promise<Usuario> {
+  const { data } = await api.put<ApiSuccess<Usuario>>('/auth/password', payload)
   return data.data
 }
 

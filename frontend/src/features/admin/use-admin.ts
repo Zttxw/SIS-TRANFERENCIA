@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import axios from 'axios'
 
+import { notificarError } from '@/lib/api-errors'
 import { adminService } from './admin.service'
 import type { ActivarCuentaPayload, FiltrosServidores } from '@/types/admin'
 
@@ -54,3 +55,16 @@ export function useActivarCuenta() {
   })
 }
 
+export function useActivarResponsables() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: () => adminService.activarResponsables(),
+    onSuccess: (data) => {
+      toast.success(`${data.activadas.length} cuenta(s) de responsables activada(s).`)
+      queryClient.invalidateQueries({ queryKey: [SERVIDORES_QUERY_KEY] })
+      queryClient.invalidateQueries({ queryKey: [PREPARAR_ACTIVACION_QUERY_KEY] })
+    },
+    onError: (error) => notificarError(error),
+  })
+}

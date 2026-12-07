@@ -51,6 +51,17 @@ export interface ResultadoActivacion {
   nombre: string
 }
 
+export interface CuentaActivadaResumen {
+  servidor_id: number
+  dni: string
+  nombre: string
+}
+
+export interface ResultadoActivacionResponsables {
+  activadas: CuentaActivadaResumen[]
+  omitidas: (CuentaActivadaResumen & { motivo: string })[]
+}
+
 export interface FiltrosServidores {
   buscar?: string
   page?: number

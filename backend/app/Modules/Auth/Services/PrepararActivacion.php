@@ -98,7 +98,8 @@ class PrepararActivacion
 
     /**
      * Crea la cuenta del servidor y asigna los roles propuestos. Idempotente:
-     * si el servidor ya tiene cuenta, no la recrea ni reactiva.
+     * si el servidor ya tiene cuenta, no la recrea ni reactiva. La contraseña es
+     * inicial: se invita al titular a cambiarla en su primera sesión.
      */
     public function activar(Servidor $servidor, string $password): User
     {
@@ -123,6 +124,7 @@ class PrepararActivacion
                 'name' => $servidor->nombreCompleto(),
                 'password' => Hash::make($password),
                 'activo' => true,
+                'debe_cambiar_password' => true,
                 'servidor_id' => $servidor->id,
             ]);
 
@@ -137,5 +139,48 @@ class PrepararActivacion
 
             return $usuario;
         });
+    }
+
+    /**
+     * Activa en bloque las cuentas de los responsables de centro de costo del
+     * Anexo 01 que aún no la tienen, con su DNI como contraseña inicial. Cada
+     * servidor se activa por separado: uno no activable no impide a los demás.
+     *
+     * @return array{
+     *     activadas: list<array{servidor_id: int, dni: string, nombre: string}>,
+     *     omitidas: list<array{servidor_id: int, dni: string, nombre: string, motivo: string}>
+     * }
+     */
+    public function activarResponsables(int $procesoId): array
+    {
+        $responsables = Servidor::query()
+            ->where('proceso_transferencia_id', $procesoId)
+            ->whereIn('id', Dependencia::query()->centrosCosto()
+                ->where('proceso_transferencia_id', $procesoId)
+                ->whereNotNull('encargado_servidor_id')
+                ->select('encargado_servidor_id'))
+            ->whereDoesntHave('cuenta')
+            ->orderBy('apellidos')
+            ->orderBy('nombres')
+            ->get();
+
+        $resultado = ['activadas' => [], 'omitidas' => []];
+
+        foreach ($responsables as $servidor) {
+            $fila = [
+                'servidor_id' => $servidor->id,
+                'dni' => (string) $servidor->dni,
+                'nombre' => $servidor->nombreCompleto(),
+            ];
+
+            try {
+                $this->activar($servidor, (string) $servidor->dni);
+                $resultado['activadas'][] = $fila;
+            } catch (ValidationException $e) {
+                $resultado['omitidas'][] = $fila + ['motivo' => (string) collect($e->errors())->flatten()->first()];
+            }
+        }
+
+        return $resultado;
     }
 }

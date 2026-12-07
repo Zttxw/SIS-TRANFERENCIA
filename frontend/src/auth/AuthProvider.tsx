@@ -161,9 +161,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [permisos],
   )
 
+  const actualizarUsuario = useCallback((perfil: Usuario) => setUsuario(perfil), [])
+
   const value = useMemo(
-    () => ({ estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion }),
-    [estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion],
+    () => ({ estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion, actualizarUsuario }),
+    [estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion, actualizarUsuario],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

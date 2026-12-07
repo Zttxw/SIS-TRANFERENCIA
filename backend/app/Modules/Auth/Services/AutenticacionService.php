@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Auth\Services;
 
 use App\Models\User;
+use App\Support\Models\MovimientoAuditoria;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -39,6 +41,35 @@ class AutenticacionService
         $token = $usuario->createToken($dispositivo)->plainTextToken;
 
         return ['token' => $token, 'usuario' => $usuario];
+    }
+
+    /**
+     * Guarda la nueva contraseña elegida por el titular, retira el aviso de
+     * contraseña inicial y revoca sus demás sesiones (conserva la actual).
+     */
+    public function cambiarPassword(User $usuario, string $password): void
+    {
+        DB::transaction(function () use ($usuario, $password): void {
+            $usuario->forceFill([
+                'password' => Hash::make($password),
+                'debe_cambiar_password' => false,
+            ])->save();
+
+            $actual = $usuario->currentAccessToken();
+            $usuario->tokens()
+                ->when($actual !== null && isset($actual->id), fn ($q) => $q->whereKeyNot($actual->id))
+                ->delete();
+
+            MovimientoAuditoria::create([
+                'auditable_type' => $usuario->getMorphClass(),
+                'auditable_id' => $usuario->id,
+                'user_id' => $usuario->id,
+                'evento' => 'password_cambiada',
+                'valores_anteriores' => null,
+                'valores_nuevos' => null,
+                'ip' => request()->ip(),
+            ]);
+        });
     }
 
     /**
