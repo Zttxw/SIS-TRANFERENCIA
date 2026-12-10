@@ -30,6 +30,7 @@ import { Pagination } from '@/components/ui/pagination'
 import { Spinner } from '@/components/ui/spinner'
 import { ActivarCuentaModal } from './ActivarCuentaModal'
 import { EquivalenciasTab } from './EquivalenciasTab'
+import { IngestasTab } from './IngestasTab'
 import { UsuariosRolesTab } from './UsuariosRolesTab'
 import { useActivarResponsables, useServidores } from './use-admin'
 import type { ResultadoActivacionResponsables, ServidorPadronItem } from '@/types/admin'
@@ -38,11 +39,12 @@ export function AdminPage() {
   const puedeGestionarUsuarios = usePermiso(PERMISOS.GestionarUsuarios)
   const puedeGestionarRoles = usePermiso(PERMISOS.GestionarRoles)
   const puedeGestionarParametros = usePermiso(PERMISOS.GestionarParametros)
+  const puedeEjecutarIngesta = usePermiso(PERMISOS.EjecutarIngestaSgd)
 
-  const [pestana, setPestana] = useState<'padron' | 'usuarios' | 'centros'>('padron')
+  const [pestana, setPestana] = useState<'padron' | 'usuarios' | 'centros' | 'ingestas'>('padron')
 
   // Sin ningún permiso de administración: acceso denegado.
-  if (!puedeGestionarUsuarios && !puedeGestionarRoles && !puedeGestionarParametros) {
+  if (!puedeGestionarUsuarios && !puedeGestionarRoles && !puedeGestionarParametros && !puedeEjecutarIngesta) {
     return (
       <div className="space-y-6">
         <div>
@@ -80,7 +82,8 @@ export function AdminPage() {
     puedeGestionarUsuarios && 'padron',
     puedeGestionarRoles && 'usuarios',
     puedeGestionarParametros && 'centros',
-  ].filter(Boolean) as ('padron' | 'usuarios' | 'centros')[]
+    puedeEjecutarIngesta && 'ingestas',
+  ].filter(Boolean) as ('padron' | 'usuarios' | 'centros' | 'ingestas')[]
   const pestanaActiva = disponibles.includes(pestana) ? pestana : disponibles[0]
 
   return (
@@ -129,11 +132,17 @@ export function AdminPage() {
             Centros de costo (Anexo 01)
           </TabButton>
         )}
+        {puedeEjecutarIngesta && (
+          <TabButton activo={pestanaActiva === 'ingestas'} onClick={() => setPestana('ingestas')}>
+            Ingestas SGD / SIGA
+          </TabButton>
+        )}
       </div>
 
       {pestanaActiva === 'padron' && <PadronTab />}
       {pestanaActiva === 'usuarios' && <UsuariosRolesTab />}
       {pestanaActiva === 'centros' && <EquivalenciasTab />}
+      {pestanaActiva === 'ingestas' && <IngestasTab />}
     </div>
   )
 }

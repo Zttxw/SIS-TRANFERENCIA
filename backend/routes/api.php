@@ -5,6 +5,7 @@ use App\Modules\Auth\Controllers\ActivacionController;
 use App\Modules\Auth\Controllers\AuthController;
 use App\Modules\Auth\Controllers\DelegadoController;
 use App\Modules\Auth\Controllers\GestionUsuariosController;
+use App\Modules\Auth\Controllers\IngestaController;
 use App\Modules\Documentos\Controllers\DocumentoPendienteController;
 use App\Modules\Expediente\Controllers\ExpedienteController;
 use App\Modules\Gestion\Controllers\GestionController;
@@ -42,6 +43,10 @@ Route::prefix('firmaperu')->middleware('throttle:60,1')->group(function () {
 });
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('ingestas')->middleware('permiso:ingesta.ejecutar')->group(function () {
+        Route::get('/{fuente}', [IngestaController::class, 'estado'])->whereIn('fuente', ['sgd', 'siga']);
+        Route::post('/{fuente}', [IngestaController::class, 'ejecutar'])->whereIn('fuente', ['sgd', 'siga'])->middleware('throttle:5,1');
+    });
     Route::prefix('firmaperu')->group(function () {
         // Quién firma cada lado se decide en FirmantesDocumento: responsable o firmante ETTE designado.
         Route::post('/preparar', [FirmaperuController::class, 'preparar'])->middleware('permiso:anexos.ver')->middleware('throttle:20,1,firma-preparar');
