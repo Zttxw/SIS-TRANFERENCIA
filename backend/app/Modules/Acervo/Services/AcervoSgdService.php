@@ -41,7 +41,8 @@ class AcervoSgdService
 
     /**
      * Lista paginada de los documentos del SGD de una serie digital. Filtra por
-     * los criterios de la serie y, opcionalmente, por texto en el asunto. Agrega el tamaño del PDF (DATALENGTH) sin traer el binario.
+     * los criterios de la serie y, opcionalmente, por asunto o número de documento.
+     * Agrega el tamaño del PDF (DATALENGTH) sin traer el binario.
      *
      * @return array{data: list<array<string, mixed>>, meta: array<string, int>}
      */
@@ -50,7 +51,8 @@ class AcervoSgdService
         [$where, $bindings] = $this->filtroSerie($this->referencia($acervo));
 
         if ($busqueda !== null && $busqueda !== '') {
-            $where .= ' AND r.DE_ASU LIKE ?';
+            $where .= ' AND (r.DE_ASU LIKE ? OR r.NU_DOC_EMI LIKE ?)';
+            $bindings[] = '%'.$busqueda.'%';
             $bindings[] = '%'.$busqueda.'%';
         }
 

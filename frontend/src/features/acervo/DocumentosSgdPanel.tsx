@@ -72,7 +72,7 @@ export function DocumentosSgdPanel({ acervoId, serie }: DocumentosSgdPanelProps)
           <Input
             value={textoBusqueda}
             onChange={(e) => setTextoBusqueda(e.target.value)}
-            placeholder="Buscar por asunto…"
+            placeholder="Buscar por asunto o número de documento…"
             className="h-8 pl-8 text-xs"
           />
         </div>
@@ -90,7 +90,7 @@ export function DocumentosSgdPanel({ acervoId, serie }: DocumentosSgdPanelProps)
       ) : documentos.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           {busqueda
-            ? `Sin documentos cuyo asunto contenga «${busqueda}».`
+            ? `Sin documentos cuyo asunto o número contenga «${busqueda}».`
             : 'No hay documentos del SGD para esta serie.'}
         </p>
       ) : (
