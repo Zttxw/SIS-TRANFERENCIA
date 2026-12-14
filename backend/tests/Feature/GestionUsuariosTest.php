@@ -277,4 +277,24 @@ class GestionUsuariosTest extends TestCase
             'password' => 'secret123',
         ])->assertForbidden();
     }
+
+    public function test_rechaza_con_422_hacer_responsable_de_una_rama_que_coordina_por_el_ette(): void
+    {
+        $this->actuarComo(Rol::ADMINISTRADOR);
+        $hija = Dependencia::factory()->hijaDe($this->dependencia)->create(['codigo' => '07.02', 'nombre' => 'Modernización']);
+        $cuenta = User::factory()->create();
+        AsignacionRol::factory()->rol(Rol::DELEGADO_ETTE)->create([
+            'user_id' => $cuenta->id,
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $hija->id,
+        ]);
+
+        $this->postJson("/api/usuarios/{$cuenta->id}/roles", [
+            'rol' => Rol::RESPONSABLE_CENTRO_COSTO->value,
+            'dependencia_id' => $this->dependencia->id,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id' => 'Es coordinador ETTE de 07.02 Modernización: no puede ser responsable de esa rama.']);
+
+        $this->assertFalse($cuenta->tieneRol(Rol::RESPONSABLE_CENTRO_COSTO));
+    }
 }

@@ -255,4 +255,23 @@ class ImportacionDelegadosTest extends TestCase
         $this->post('/api/delegados/importar', ['archivo' => $this->plantilla([])], ['Accept' => 'application/json'])
             ->assertForbidden();
     }
+
+    public function test_la_fila_de_un_responsable_para_su_propio_centro_se_marca_como_error(): void
+    {
+        $this->comite();
+        $responsable = User::factory()->create(['dni' => '43000001']);
+        AsignacionRol::factory()->rol(Rol::RESPONSABLE_CENTRO_COSTO)->create([
+            'user_id' => $responsable->id,
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->centros['07.05']->id,
+        ]);
+        $this->centros['07.05']->update(['nombre' => 'Tecnologías de Información']);
+
+        $this->post('/api/delegados/importar', [
+            'archivo' => $this->plantilla([['43000001', '', '', '', '', '07.05', '']]),
+            'modo' => 'previsualizar',
+        ])->assertOk()
+            ->assertJsonPath('data.resultados.0.accion', 'error')
+            ->assertJsonPath('data.resultados.0.motivo', 'Es responsable de 07.05 Tecnologías de Información: no puede coordinar por el lado ETTE un centro de costo de esa rama.');
+    }
 }

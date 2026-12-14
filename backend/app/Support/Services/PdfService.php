@@ -73,7 +73,7 @@ class PdfService
 
             if ($ampliarMemoria && $limiteAnterior !== false) {
                 $limiteAnteriorBytes = $this->limiteMemoriaEnBytes($limiteAnterior);
-                if (memory_get_usage(false) < $limiteAnteriorBytes) {
+                if (memory_get_usage(true) < $limiteAnteriorBytes) {
                     ini_set('memory_limit', $limiteAnterior);
                 }
             }

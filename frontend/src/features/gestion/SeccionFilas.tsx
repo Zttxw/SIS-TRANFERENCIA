@@ -34,6 +34,8 @@ interface SeccionFilasProps<T extends FilaEditable> {
   disabled?: boolean
   etiquetaAgregar?: string
   error?: string
+  /** Acciones de la sección (p. ej. «Guardar borrador»), a la derecha del título. */
+  acciones?: ReactNode
 }
 
 /**
@@ -54,6 +56,7 @@ export function SeccionFilas<T extends FilaEditable>({
   disabled = false,
   etiquetaAgregar = 'Agregar fila',
   error,
+  acciones,
 }: SeccionFilasProps<T>) {
   const columnasEditables: ColumnaEditable<T>[] = columnas.map((c) => ({
     campo: c.campo as keyof T & string,
@@ -67,7 +70,7 @@ export function SeccionFilas<T extends FilaEditable>({
   return (
     <Card className="overflow-hidden border-primary/15">
       <CardHeader className="border-b bg-muted/25 pb-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-bold text-base ${colorNumero}`}
           >
@@ -82,6 +85,7 @@ export function SeccionFilas<T extends FilaEditable>({
               <CardDescription className="text-xs">{descripcion}</CardDescription>
             ) : null}
           </div>
+          {acciones ? <div className="ml-auto shrink-0">{acciones}</div> : null}
         </div>
       </CardHeader>
 

@@ -54,8 +54,23 @@ export interface Usuario {
   es_global?: boolean
   dependencias_ambito?: number[] | null
   modulos?: ModulosHabilitados
+  /** Roles del perfil activo: quien tiene roles de los dos lados solo recibe los del lado elegido. */
   roles: AsignacionRol[]
   servidor: Servidor | null
+  /** Lado con el que actúa esta sesión; null si la cuenta no tiene roles. */
+  perfil_activo?: PerfilAccesoCodigo | null
+  /** Perfiles en los que tiene roles (dos si es de la entidad y del ETTE). */
+  perfiles?: PerfilAccesoDisponible[]
+}
+
+/** Espejo de `App\Support\Enums\PerfilAcceso`. */
+export type PerfilAccesoCodigo = 'entidad' | 'ette'
+
+export interface PerfilAccesoDisponible {
+  perfil: PerfilAccesoCodigo
+  etiqueta: string
+  /** Resumen de los roles del perfil, con su centro de costo. */
+  roles: string[]
 }
 
 export interface LoginPayload {

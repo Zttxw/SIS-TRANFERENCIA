@@ -14,7 +14,7 @@ import {
   obtenerToken,
   registrarActividad,
 } from '@/lib/token'
-import type { LoginPayload, Usuario } from '@/types/auth'
+import type { LoginPayload, PerfilAccesoCodigo, Usuario } from '@/types/auth'
 import { cerrarSesionSinEspera } from './sesion-runtime'
 
 /**
@@ -29,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [estado, setEstado] = useState<EstadoSesion>(() =>
     obtenerToken() ? 'cargando' : 'anonimo',
   )
+  const [perfilPorElegir, setPerfilPorElegir] = useState(false)
 
   // Evita re-entrar en la limpieza de sesión si llegan varios 401 seguidos.
   const limpiando = useRef(false)
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     consultaPerfil.current?.abort()
     limpiarToken()
     setUsuario(null)
+    setPerfilPorElegir(false)
     setEstado('anonimo')
     queryClient.clear()
     // Permite futuras limpiezas tras completar el ciclo de render.
@@ -90,8 +92,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear()
     guardarToken(token)
     setUsuario(perfil)
+    setPerfilPorElegir((perfil.perfiles?.length ?? 0) > 1)
     setEstado('autenticado')
   }, [queryClient])
+
+  const cambiarPerfil = useCallback(async (perfil: PerfilAccesoCodigo) => {
+    const actualizado = await authService.cambiarPerfil(perfil)
+    // Los datos en caché pertenecen al lado anterior: no deben mostrarse en el nuevo.
+    await queryClient.cancelQueries()
+    queryClient.clear()
+    setUsuario(actualizado)
+    setPerfilPorElegir(false)
+  }, [queryClient])
+
+  const confirmarPerfilElegido = useCallback(() => setPerfilPorElegir(false), [])
 
   const cerrarSesion = useCallback(async () => {
     await cerrarSesionSinEspera(() => authService.logout(), limpiarSesion)
@@ -164,8 +178,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const actualizarUsuario = useCallback((perfil: Usuario) => setUsuario(perfil), [])
 
   const value = useMemo(
-    () => ({ estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion, actualizarUsuario }),
-    [estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion, actualizarUsuario],
+    () => ({
+      estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion, actualizarUsuario,
+      cambiarPerfil, perfilPorElegir, confirmarPerfilElegido,
+    }),
+    [estado, usuario, permisos, tiene, iniciarSesion, cerrarSesion, actualizarUsuario,
+      cambiarPerfil, perfilPorElegir, confirmarPerfilElegido],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

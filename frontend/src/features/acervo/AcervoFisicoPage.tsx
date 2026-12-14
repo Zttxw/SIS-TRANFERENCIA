@@ -1,4 +1,5 @@
-import { Plus } from 'lucide-react'
+import { useState } from 'react'
+import { FileSpreadsheet, Loader2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { useDependenciaActiva } from '@/auth/hooks'
@@ -6,7 +7,8 @@ import { Can } from '@/auth/Can'
 import { AnexoCrudPage } from '@/components/anexos/AnexoCrudPage'
 import { Button } from '@/components/ui/button'
 import { useConfirm } from '@/components/ui/confirm-dialog'
-import { aplicarErroresAFormulario } from '@/lib/api-errors'
+import { aplicarErroresAFormulario, notificarError } from '@/lib/api-errors'
+import { acervoService } from './acervo.service'
 import { useEstadoEntrega } from '@/features/dashboard/use-dashboard'
 import { useActualizarAcervo, useCrearAcervo, useEliminarAcervo, useSeriesAcervo } from './use-acervo'
 import { ANEXOS_ACERVO } from './anexos-acervo'
@@ -32,6 +34,20 @@ export function AcervoFisicoPage() {
   const crearMut = useCrearAcervo()
   const actualizarMut = useActualizarAcervo()
   const eliminarMut = useEliminarAcervo()
+  const [exportandoExcel, setExportandoExcel] = useState(false)
+
+  const exportarExcel = async () => {
+    if (!dependenciaId) return
+    setExportandoExcel(true)
+    try {
+      await acervoService.exportarExcel('fisico', dependenciaId, estadoData?.dependencia?.codigo)
+      toast.success('Descarga iniciada. Revise su carpeta de descargas.')
+    } catch (err) {
+      notificarError(err)
+    } finally {
+      setExportandoExcel(false)
+    }
+  }
 
   const estadoEntrega = estadoData?.entrega?.estado ?? null
   const esModificable = !estadoEntrega || estadoEntrega === 'borrador'
@@ -89,6 +105,23 @@ export function AcervoFisicoPage() {
       onBuscar={acervo.buscar}
       placeholderBusqueda="Buscar por serie, año, tipo de unidad o ubicación..."
       filtrosExtra={<SelectorVistaAcervo vista={acervo.vista} onCambiar={acervo.setVista} />}
+      accionesExtra={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          disabled={!dependenciaId || exportandoExcel}
+          onClick={exportarExcel}
+        >
+          {exportandoExcel ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <FileSpreadsheet className="h-4 w-4 text-success-fg" />
+          )}
+          Exportar Excel
+        </Button>
+      }
       textoNuevo="Nueva Serie Física"
       iconoNuevo={Plus}
       vacio={{ titulo: 'Sin series documentales', descripcion: DESCRIPCION_VACIO }}

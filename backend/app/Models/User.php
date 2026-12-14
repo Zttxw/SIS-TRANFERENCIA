@@ -5,12 +5,15 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Organization\Models\Servidor;
+use App\Support\Enums\PerfilAcceso;
 use App\Support\Enums\Permiso;
 use App\Support\Enums\Rol;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -40,10 +43,112 @@ class User extends Authenticatable
         ];
     }
 
-    /** @return HasMany<AsignacionRol, $this> */
+    /**
+     * Roles vigentes del usuario. En la cuenta autenticada de quien tiene roles
+     * de los dos lados, solo los del perfil activo: así permisos, ámbito y
+     * comprobaciones de rol no mezclan el lado de la entidad con el del ETTE.
+     * Las demás instancias (listados, consultas sobre terceros) ven todos.
+     *
+     * @return HasMany<AsignacionRol, $this>
+     */
     public function asignacionesRol(): HasMany
     {
-        return $this->hasMany(AsignacionRol::class);
+        $relacion = $this->hasMany(AsignacionRol::class);
+        $perfil = $this->perfilQueAcota();
+
+        return $perfil === null ? $relacion : $relacion->whereIn('rol', $perfil->valoresRoles());
+    }
+
+    /**
+     * La precarga (`load`/`with`) arma la relación sobre una instancia sin token,
+     * así que llega sin acotar: se filtra aquí al asignarla a esta cuenta.
+     */
+    public function setRelation($relation, $value): static
+    {
+        if ($relation === 'asignacionesRol' && $value instanceof EloquentCollection) {
+            $perfil = $this->perfilQueAcota();
+            if ($perfil !== null) {
+                $value = $value->filter(fn (AsignacionRol $a): bool => $a->rol instanceof Rol && $a->rol->perfil() === $perfil)->values();
+            }
+        }
+
+        return parent::setRelation($relation, $value);
+    }
+
+    /**
+     * Perfiles en los que el usuario tiene algún rol vigente, en el orden del
+     * enum (la entidad primero). Ignora el perfil activo.
+     *
+     * @return list<PerfilAcceso>
+     */
+    public function perfilesDisponibles(): array
+    {
+        if ($this->id === null) {
+            return [];
+        }
+
+        $perfiles = AsignacionRol::query()->where('user_id', $this->id)->distinct()->pluck('rol')
+            ->map(fn (Rol|string $rol): PerfilAcceso => ($rol instanceof Rol ? $rol : Rol::from($rol))->perfil())
+            ->all();
+
+        return array_values(array_filter(PerfilAcceso::cases(), fn (PerfilAcceso $p): bool => in_array($p, $perfiles, true)));
+    }
+
+    /**
+     * Perfil con el que actúa la sesión: el elegido y guardado en el token si
+     * sigue disponible; si no, el primero disponible. Null si no tiene roles.
+     */
+    public function perfilActivo(): ?PerfilAcceso
+    {
+        return $this->resolverPerfil($this->perfilesDisponibles());
+    }
+
+    /** Perfil memorizado para la bitácora de la solicitud (una consulta, no una por fila auditada). */
+    private ?string $perfilBitacora = null;
+
+    private bool $perfilBitacoraResuelto = false;
+
+    /**
+     * Perfil con el que actúa la sesión, para registrarlo en la bitácora. Null
+     * fuera de una sesión con token (consola, colas).
+     */
+    public function perfilParaBitacora(): ?string
+    {
+        if ($this->currentAccessToken() === null) {
+            return null;
+        }
+        if (! $this->perfilBitacoraResuelto) {
+            $this->perfilBitacora = $this->perfilActivo()?->value;
+            $this->perfilBitacoraResuelto = true;
+        }
+
+        return $this->perfilBitacora;
+    }
+
+    /**
+     * Perfil que acota los roles: solo en una instancia autenticada por token
+     * cuyo titular tiene más de un perfil. Con un único perfil no hay nada que
+     * separar y la relación queda intacta.
+     */
+    private function perfilQueAcota(): ?PerfilAcceso
+    {
+        if ($this->currentAccessToken() === null) {
+            return null;
+        }
+
+        $disponibles = $this->perfilesDisponibles();
+
+        return count($disponibles) > 1 ? $this->resolverPerfil($disponibles) : null;
+    }
+
+    /** @param list<PerfilAcceso> $disponibles */
+    private function resolverPerfil(array $disponibles): ?PerfilAcceso
+    {
+        $token = $this->currentAccessToken();
+        $valor = $token instanceof Model ? $token->getAttribute('perfil') : null;
+        $elegido = is_string($valor) ? PerfilAcceso::tryFrom($valor) : null;
+
+        return $elegido !== null && in_array($elegido, $disponibles, true) ? $elegido : ($disponibles[0] ?? null);
     }
 
     /**

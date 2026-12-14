@@ -32,4 +32,16 @@ enum Rol: string
             self::DELEGADO_ETTE => 'Coordinador ETTE',
         };
     }
+
+    /**
+     * Lado al que pertenece el rol: la entidad (saliente, incluida la
+     * administración del sistema) o la comisión entrante.
+     */
+    public function perfil(): PerfilAcceso
+    {
+        return match ($this) {
+            self::ETTE, self::DELEGADO_ETTE => PerfilAcceso::ETTE,
+            self::ADMINISTRADOR, self::SERVIDOR, self::RESPONSABLE_CENTRO_COSTO, self::ETTS => PerfilAcceso::ENTIDAD,
+        };
+    }
 }

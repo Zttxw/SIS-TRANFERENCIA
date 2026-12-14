@@ -72,6 +72,7 @@ Route::middleware('auth:sanctum')->group(function () {
     });
     Route::post('/auth/logout', [AuthController::class, 'logout']);
     Route::get('/auth/me', [AuthController::class, 'me']);
+    Route::put('/auth/perfil', [AuthController::class, 'cambiarPerfil'])->middleware('throttle:30,1');
     Route::put('/auth/password', [AuthController::class, 'cambiarPassword'])->middleware('throttle:10,1');
 
     Route::get('/user', fn (Request $request) => $request->user());
@@ -154,6 +155,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('acervo')->group(function () {
         Route::get('/', [AcervoController::class, 'index'])->middleware('permiso:anexos.ver');
         Route::get('/{tipo}/pdf', [AcervoController::class, 'pdf'])->middleware('permiso:anexos.ver');
+        Route::get('/{tipo}/excel', [AcervoController::class, 'excel'])->middleware('permiso:anexos.ver');
         // Exploración en vivo de los documentos del SGD de una fila-resumen digital.
         Route::get('/{id}/documentos', [AcervoController::class, 'documentosSgd'])
             ->whereNumber('id')->middleware('permiso:anexos.ver');

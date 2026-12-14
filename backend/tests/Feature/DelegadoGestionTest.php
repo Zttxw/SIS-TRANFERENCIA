@@ -164,4 +164,39 @@ class DelegadoGestionTest extends TestCase
         $this->actuarComo(Rol::DELEGADO_ETTE);
         $this->getJson('/api/delegados/candidatos')->assertForbidden();
     }
+
+    public function test_rechaza_con_422_coordinar_un_centro_de_la_rama_de_la_que_es_responsable(): void
+    {
+        $this->actuarComo(Rol::ETTE);
+        $hija = Dependencia::factory()->hijaDe($this->dependencia)->create(['codigo' => '07.02']);
+        $this->dependencia->update(['codigo' => '07', 'nombre' => 'Planeamiento']);
+        $responsable = User::factory()->create();
+        AsignacionRol::factory()->rol(Rol::RESPONSABLE_CENTRO_COSTO)->create([
+            'user_id' => $responsable->id,
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dependencia->id,
+        ]);
+
+        $this->postJson('/api/delegados', ['user_id' => $responsable->id, 'dependencia_id' => $hija->id])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id' => 'Es responsable de 07 Planeamiento: no puede coordinar por el lado ETTE un centro de costo de esa rama.']);
+
+        $this->assertFalse($responsable->tieneRol(Rol::DELEGADO_ETTE));
+    }
+
+    public function test_un_servidor_puede_coordinar_su_propia_oficina(): void
+    {
+        $this->actuarComo(Rol::ETTE);
+        $servidor = User::factory()->create();
+        AsignacionRol::factory()->rol(Rol::SERVIDOR)->create([
+            'user_id' => $servidor->id,
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dependencia->id,
+        ]);
+
+        $this->postJson('/api/delegados', ['user_id' => $servidor->id, 'dependencia_id' => $this->dependencia->id])
+            ->assertCreated();
+
+        $this->assertTrue($servidor->tieneRol(Rol::DELEGADO_ETTE, $this->dependencia->id));
+    }
 }

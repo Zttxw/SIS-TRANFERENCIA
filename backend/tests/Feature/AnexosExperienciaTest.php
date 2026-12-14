@@ -126,6 +126,51 @@ class AnexosExperienciaTest extends TestCase
         $this->assertDatabaseHas('informes_gestion', ['dependencia_id' => $this->dep->id, 'elaborado_por_id' => $autor->id]);
     }
 
+    public function test_informe_se_guarda_como_borrador_con_solo_una_seccion_opcional(): void
+    {
+        $this->postJson('/api/gestion/informe', [
+            'dependencia_id' => $this->dep->id,
+            'funciones' => [],
+            'logros_items' => [],
+            'pendientes_items' => [['asunto' => 'Renovar contrato de limpieza']],
+            'estado' => 'borrador',
+        ])->assertOk()
+            ->assertJsonPath('data.estado', 'borrador')
+            ->assertJsonPath('data.funciones', null)
+            ->assertJsonPath('data.pendientes_items.0.asunto', 'Renovar contrato de limpieza');
+
+        $this->assertDatabaseHas('informes_gestion', ['dependencia_id' => $this->dep->id, 'estado' => 'borrador']);
+    }
+
+    public function test_borrador_sin_logros_no_cuenta_como_anexo_02_presentado(): void
+    {
+        $this->postJson('/api/gestion/informe', [
+            'dependencia_id' => $this->dep->id,
+            'funciones' => [['descripcion' => 'Coordinar los servicios']],
+            'estado' => 'borrador',
+        ])->assertOk();
+
+        $this->getJson('/api/transferencia/estado?dependencia_id='.$this->dep->id)->assertOk()
+            ->assertJsonPath('data.anexo02_gestion.existe', false)
+            ->assertJsonPath('data.anexo02_gestion.estado', 'borrador');
+    }
+
+    public function test_informe_no_se_completa_sin_funciones_ni_logros(): void
+    {
+        $this->postJson('/api/gestion/informe', [
+            'dependencia_id' => $this->dep->id,
+            'funciones' => [],
+            'logros_items' => [],
+            'estado' => 'completado',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors([
+                'funciones' => 'Registre al menos una función principal para marcar el informe como completado.',
+                'logros_items' => 'Registre al menos un logro o resultado para marcar el informe como completado.',
+            ]);
+
+        $this->assertDatabaseCount('informes_gestion', 0);
+    }
+
     public function test_personal_muestra_usuario_del_ultimo_guardado(): void
     {
         $autor = auth()->user();

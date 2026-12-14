@@ -18,12 +18,28 @@ import { SeccionFilas } from './SeccionFilas'
 import { PendientesDocumentalesTabla } from './PendientesDocumentalesTabla'
 import type {
   EstadoInformeGestion,
+  FilaBase,
   FilaDificultad,
   FilaFuncion,
   FilaLogro,
   FilaPendiente,
   NivelOrganizacional,
 } from '@/types/gestion'
+
+/** Una fila está vacía cuando ninguna de sus celdas (salvo el número) tiene texto. */
+function esFilaVacia(fila: FilaBase): boolean {
+  return Object.entries(fila).every(([campo, valor]) => campo === 'n' || !String(valor ?? '').trim())
+}
+
+/** Descarta las filas totalmente vacías antes de validar o enviar. */
+function sinFilasVacias<T extends FilaBase>(filas: T[]): T[] {
+  return filas.filter((fila) => !esFilaVacia(fila))
+}
+
+/** ¿Alguna fila con datos carece de su celda principal? */
+function tieneFilasIncompletas<T extends FilaBase>(filas: T[], campoPrincipal: keyof T & string): boolean {
+  return filas.some((fila) => !String(fila[campoPrincipal] ?? '').trim())
+}
 
 const NIVELES: { valor: NivelOrganizacional; etiqueta: string }[] = [
   { valor: 'primer_nivel', etiqueta: 'Primer nivel' },
@@ -51,7 +67,10 @@ export function InformeGestionPage() {
   const [logros, setLogros] = useState<FilaLogro[]>([])
   const [dificultades, setDificultades] = useState<FilaDificultad[]>([])
   const [pendientes, setPendientes] = useState<FilaPendiente[]>([])
-  const [mostrarErrores, setMostrarErrores] = useState(false)
+  // Validación mostrada tras el último intento de guardado: el borrador solo
+  // exige que las filas con datos tengan su celda principal; completar exige
+  // además las secciones I y II.
+  const [validarPara, setValidarPara] = useState<EstadoInformeGestion | null>(null)
 
   // Sincronizar los datos cargados con el estado del formulario.
   useEffect(() => {
@@ -66,45 +85,61 @@ export function InformeGestionPage() {
     setLogros(informe?.logros_items ?? [])
     setDificultades(informe?.dificultades_items ?? [])
     setPendientes(informe?.pendientes_items ?? [])
-    setMostrarErrores(false)
+    setValidarPara(null)
   }, [informe])
 
-  const errorFunciones = useMemo(() => {
-    if (!mostrarErrores) return undefined
-    if (funciones.length === 0) return 'Registre al menos una función principal.'
-    if (funciones.some((f) => !f.descripcion?.trim()))
-      return 'Complete la descripción de todas las funciones.'
-    return undefined
-  }, [funciones, mostrarErrores])
+  const funcionesConDatos = useMemo(() => sinFilasVacias(funciones), [funciones])
+  const logrosConDatos = useMemo(() => sinFilasVacias(logros), [logros])
+  const dificultadesConDatos = useMemo(() => sinFilasVacias(dificultades), [dificultades])
+  const pendientesConDatos = useMemo(() => sinFilasVacias(pendientes), [pendientes])
 
-  const errorLogros = useMemo(() => {
-    if (!mostrarErrores) return undefined
-    if (logros.length === 0) return 'Registre al menos un logro o resultado.'
-    if (logros.some((l) => !l.actividad?.trim()))
-      return 'Complete la actividad/intervención de todos los logros.'
-    return undefined
-  }, [logros, mostrarErrores])
+  const erroresBorrador = useMemo(
+    () => ({
+      logros: tieneFilasIncompletas(logrosConDatos, 'actividad')
+        ? 'Complete la actividad/intervención de cada logro o elimine la fila.'
+        : undefined,
+      dificultades: tieneFilasIncompletas(dificultadesConDatos, 'dificultad')
+        ? 'Complete la dificultad y causa de cada fila o elimínela.'
+        : undefined,
+      pendientes: tieneFilasIncompletas(pendientesConDatos, 'asunto')
+        ? 'Complete el asunto pendiente de cada fila o elimínela.'
+        : undefined,
+    }),
+    [logrosConDatos, dificultadesConDatos, pendientesConDatos],
+  )
 
-  // Requisitos pendientes para habilitar el guardado (indicador «faltan: X»).
+  const erroresCompletar = useMemo(
+    () => ({
+      funciones: funcionesConDatos.length === 0 ? 'Registre al menos una función principal.' : undefined,
+      logros: logrosConDatos.length === 0 ? 'Registre al menos un logro o resultado.' : undefined,
+    }),
+    [funcionesConDatos, logrosConDatos],
+  )
+
+  const errores = {
+    funciones: validarPara === 'completado' ? erroresCompletar.funciones : undefined,
+    logros: validarPara
+      ? (validarPara === 'completado' ? erroresCompletar.logros : undefined) ?? erroresBorrador.logros
+      : undefined,
+    dificultades: validarPara ? erroresBorrador.dificultades : undefined,
+    pendientes: validarPara ? erroresBorrador.pendientes : undefined,
+  }
+
+  // Requisitos pendientes para marcar el informe como completado (indicador «faltan: X»).
   const faltantes = useMemo(() => {
     const items: string[] = []
-    if (!(funciones.length > 0 && funciones.every((f) => f.descripcion?.trim())))
-      items.push('una función principal')
-    if (!(logros.length > 0 && logros.every((l) => l.actividad?.trim())))
-      items.push('un logro con actividad')
+    if (erroresCompletar.funciones) items.push('una función principal')
+    if (erroresCompletar.logros || erroresBorrador.logros) items.push('un logro con actividad')
     return items
-  }, [funciones, logros])
-
-  const esValido = faltantes.length === 0
+  }, [erroresCompletar, erroresBorrador])
 
   const guardar = (estado: EstadoInformeGestion) => {
     if (!dependenciaId) return
-    setMostrarErrores(true)
-    if (!esValido) return
+    setValidarPara(estado)
 
-    // Descartar filas opcionales totalmente vacías antes de enviar.
-    const dificultadesLimpias = dificultades.filter((d) => d.dificultad?.trim())
-    const pendientesLimpios = pendientes.filter((p) => p.asunto?.trim())
+    const bloqueaBorrador = Object.values(erroresBorrador).some(Boolean)
+    const bloqueaCompletar = Object.values(erroresCompletar).some(Boolean)
+    if (bloqueaBorrador || (estado === 'completado' && bloqueaCompletar)) return
 
     guardarMut.mutate({
       dependencia_id: dependenciaId,
@@ -112,13 +147,32 @@ export function InformeGestionPage() {
       cargo_responsable: cargoResponsable.trim() || null,
       nivel_organizacional: nivel,
       periodo_gestion: cargoPeriodo.trim() || null,
-      funciones,
-      logros_items: logros,
-      dificultades_items: dificultadesLimpias,
-      pendientes_items: pendientesLimpios,
+      funciones: funcionesConDatos,
+      logros_items: logrosConDatos,
+      dificultades_items: dificultadesConDatos,
+      pendientes_items: pendientesConDatos,
       estado,
     })
   }
+
+  const deshabilitado = !esModificable || guardarMut.isPending
+
+  /** Botón «Guardar borrador» de cada sección: guarda todo el informe sin exigir I y II. */
+  const guardarSeccion = (
+    <Can permiso="anexos.registrar">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="gap-1.5"
+        disabled={deshabilitado}
+        onClick={() => guardar('borrador')}
+      >
+        <Save className="h-4 w-4" />
+        Guardar borrador
+      </Button>
+    </Can>
+  )
 
   const cargando = Boolean(dependenciaId) && (cargandoEstado || cargandoInforme)
 
@@ -130,7 +184,7 @@ export function InformeGestionPage() {
           variant="outline"
           size="sm"
           className="gap-1.5"
-          disabled={!esModificable || guardarMut.isPending}
+          disabled={deshabilitado}
           onClick={() => guardar('borrador')}
         >
           <Save className="h-4 w-4" />
@@ -140,7 +194,7 @@ export function InformeGestionPage() {
           type="button"
           size="sm"
           className="gap-1.5 bg-secondary hover:bg-secondary-hover text-white"
-          disabled={!esModificable || guardarMut.isPending}
+          disabled={deshabilitado}
           onClick={() => guardar('completado')}
         >
           <CheckCircle className="h-4 w-4" />
@@ -171,8 +225,13 @@ export function InformeGestionPage() {
           {/* Sección I — Identificación del centro de costo */}
           <Card className="relative z-10 overflow-visible border-primary/20 shadow-sm">
             <div className="rounded-t-xl border-b border-primary/15 bg-primary/5 px-5 py-4">
-              <h2 className="flex items-center gap-2 font-semibold text-primary"><Building2 className="h-5 w-5" /> Identificación del responsable</h2>
-              <p className="mt-1 text-xs text-muted-foreground">Datos precargados. Puede corregirlos para este informe.</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <div>
+                  <h2 className="flex items-center gap-2 font-semibold text-primary"><Building2 className="h-5 w-5" /> Identificación del responsable</h2>
+                  <p className="mt-1 text-xs text-muted-foreground">Datos precargados. Puede corregirlos para este informe.</p>
+                </div>
+                <div className="ml-auto shrink-0">{guardarSeccion}</div>
+              </div>
             </div>
             <CardContent className="space-y-4 p-4">
               {informe?.id && (
@@ -197,7 +256,7 @@ export function InformeGestionPage() {
                     id="responsable_nombre"
                     value={responsableNombre}
                     onChange={(e) => setResponsableNombre(e.target.value)}
-                    disabled={!esModificable || guardarMut.isPending}
+                    disabled={deshabilitado}
                     maxLength={255}
                     placeholder="Nombres y apellidos"
                   />
@@ -231,7 +290,7 @@ export function InformeGestionPage() {
                   id="cargo_responsable"
                   value={cargoResponsable}
                   onChange={(e) => setCargoResponsable(e.target.value)}
-                  disabled={!esModificable || guardarMut.isPending}
+                  disabled={deshabilitado}
                   maxLength={255}
                   placeholder="Cargo o puesto"
                 />
@@ -244,7 +303,7 @@ export function InformeGestionPage() {
                     options={NIVELES.map((n) => ({ value: n.valor, label: n.etiqueta }))}
                     value={nivel}
                     onChange={setNivel}
-                    disabled={!esModificable || guardarMut.isPending}
+                    disabled={deshabilitado}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -281,9 +340,10 @@ export function InformeGestionPage() {
             filas={funciones}
             filaVacia={() => ({ descripcion: '' })}
             onChange={setFunciones}
-            disabled={!esModificable || guardarMut.isPending}
+            disabled={deshabilitado}
             etiquetaAgregar="Agregar función"
-            error={errorFunciones}
+            error={errores.funciones}
+            acciones={guardarSeccion}
           />
 
           {/* Sección II — Logros y resultados */}
@@ -302,9 +362,10 @@ export function InformeGestionPage() {
             filas={logros}
             filaVacia={() => ({ actividad: '', resultado: '', indicador: '', verificacion: '' })}
             onChange={setLogros}
-            disabled={!esModificable || guardarMut.isPending}
+            disabled={deshabilitado}
             etiquetaAgregar="Agregar logro"
-            error={errorLogros}
+            error={errores.logros}
+            acciones={guardarSeccion}
           />
 
           {/* Sección III — Dificultades afrontadas */}
@@ -322,8 +383,10 @@ export function InformeGestionPage() {
             filas={dificultades}
             filaVacia={() => ({ dificultad: '', efecto: '', medida: '' })}
             onChange={setDificultades}
-            disabled={!esModificable || guardarMut.isPending}
+            disabled={deshabilitado}
             etiquetaAgregar="Agregar dificultad"
+            error={errores.dificultades}
+            acciones={guardarSeccion}
           />
 
           {/* Sección IV — Agenda pendiente */}
@@ -349,8 +412,10 @@ export function InformeGestionPage() {
               responsable: '',
             })}
             onChange={setPendientes}
-            disabled={!esModificable || guardarMut.isPending}
+            disabled={deshabilitado}
             etiquetaAgregar="Agregar asunto"
+            error={errores.pendientes}
+            acciones={guardarSeccion}
           />
 
           <PendientesDocumentalesTabla
@@ -363,13 +428,13 @@ export function InformeGestionPage() {
             <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/20 bg-card p-4 shadow-lg">
               <IndicadorFaltantes
                 faltantes={faltantes}
-                textoCompleto="Listo para guardar o marcar completado."
+                textoCompleto="Listo para marcar completado."
               />
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!esModificable || guardarMut.isPending}
+                  disabled={deshabilitado}
                   onClick={() => guardar('borrador')}
                 >
                   <Save className="mr-1.5 h-4 w-4" />
@@ -378,7 +443,7 @@ export function InformeGestionPage() {
                 <Button
                   type="button"
                   className="bg-secondary hover:bg-secondary-hover text-white"
-                  disabled={!esModificable || guardarMut.isPending}
+                  disabled={deshabilitado}
                   onClick={() => guardar('completado')}
                 >
                   <CheckCircle className="mr-1.5 h-4 w-4" />

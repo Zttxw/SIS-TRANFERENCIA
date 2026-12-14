@@ -7,6 +7,7 @@ namespace App\Modules\Acervo\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Acervo\Models\AcervoDocumental;
 use App\Modules\Acervo\Requests\GuardarAcervoRequest;
+use App\Modules\Acervo\Excel\AcervoExport;
 use App\Modules\Acervo\Services\AcervoPdf;
 use App\Modules\Acervo\Services\AcervoService;
 use App\Modules\Acervo\Services\AcervoSgdService;
@@ -17,6 +18,8 @@ use App\Support\Http\ApiResponse;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AcervoController extends Controller
@@ -39,6 +42,24 @@ class AcervoController extends Controller
         $this->autorizarDependencia($request->user(), $dependenciaId);
 
         return $this->acervoPdf->descargar($dependenciaId, $tipo);
+    }
+
+    /**
+     * Descarga el Excel del Anexo 03-A (físico) o 03-B (digital SGD).
+     */
+    public function excel(Request $request, TipoAcervo $tipo): BinaryFileResponse
+    {
+        $dependenciaId = (int) $request->input('dependencia_id');
+        abort_unless($dependenciaId > 0, 422, 'Debe especificar dependencia_id.');
+        $this->autorizarDependencia($request->user(), $dependenciaId);
+
+        $datos = $this->acervoPdf->datos($dependenciaId, $tipo);
+        $codigo = str_replace('.', '', (string) ($datos['contexto']['dependencia']['codigo'] ?? 's-c'));
+
+        return Excel::download(
+            new AcervoExport($datos, $tipo->anexo()),
+            "Anexo{$tipo->sufijoArchivo()}-{$codigo}.xlsx",
+        );
     }
 
     public function index(Request $request): JsonResponse

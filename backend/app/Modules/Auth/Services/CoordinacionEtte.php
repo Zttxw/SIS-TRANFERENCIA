@@ -83,8 +83,8 @@ class CoordinacionEtte
     {
         $procesoId = Dependencia::whereKey($dependenciaId)->value('proceso_transferencia_id');
 
-        return AsignacionRol::query()
-            ->where('user_id', $usuario->id)
+        // Por la relación: respeta el perfil activo de la sesión (entidad / ETTE).
+        return $usuario->asignacionesRol()
             ->where('rol', Rol::DELEGADO_ETTE->value)
             ->where('dependencia_id', $dependenciaId)
             ->where('proceso_transferencia_id', $procesoId)

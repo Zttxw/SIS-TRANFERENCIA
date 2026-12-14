@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { descargarArchivo } from '@/lib/descargas'
 import type { ApiPaginated, ApiSuccess } from '@/types/api'
 import { reunirPaginasAcervo } from './paginacion-acervo'
 import type {
@@ -38,6 +39,17 @@ export const acervoService = {
 
   async eliminar(id: number): Promise<void> {
     await api.delete(`/acervo/${id}`)
+  },
+
+  /** Descarga el Excel (.xlsx) del Anexo 03-A (físico) o 03-B (digital). */
+  async exportarExcel(tipo: 'fisico' | 'digital', dependenciaId: number, codigoDependencia?: string): Promise<void> {
+    const sufijo = tipo === 'fisico' ? '03A' : '03B'
+    const codigo = (codigoDependencia ?? String(dependenciaId)).replace(/\./g, '')
+    await descargarArchivo(
+      `/acervo/${tipo}/excel`,
+      { dependencia_id: dependenciaId },
+      `Anexo${sufijo}-${codigo}.xlsx`,
+    )
   },
 
   /**

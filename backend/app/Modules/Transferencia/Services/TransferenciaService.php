@@ -255,8 +255,8 @@ class TransferenciaService
             ],
             'anexo02_gestion' => [
                 // Al presentar se crea la fila con los pendientes congelados (D-09);
-                // el informe existe cuando el responsable lo guardó (con funciones).
-                'existe' => ! empty($informe?->funciones),
+                // el informe existe cuando el responsable registró las secciones I y II.
+                'existe' => (bool) $informe?->tieneSeccionesObligatorias(),
                 'estado' => $informe?->estado ?? 'pendiente',
             ],
             'anexo03a_acervo_fisico' => [

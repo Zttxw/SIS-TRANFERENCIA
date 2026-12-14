@@ -1,10 +1,11 @@
-import { ChevronDown, ChevronRight, FolderTree, KeyRound, LogOut, Menu, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronRight, FolderTree, KeyRound, LogOut, Menu, X } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigation } from 'react-router-dom'
 
 import { useAuth } from '@/auth/hooks'
 import { Button } from '@/components/ui/button'
 import { CambiarPasswordDialog } from '@/features/auth/CambiarPasswordDialog'
+import { PerfilAccesoDialog } from '@/features/auth/PerfilAccesoDialog'
 import { DependenciaSelector } from '@/features/organization/DependenciaSelector'
 import { cambioPasswordPospuesto, posponerCambioPassword } from '@/lib/token'
 import { cn } from '@/lib/utils'
@@ -22,9 +23,11 @@ function getRolEtiqueta(usuario: {
   servidor?: { cargo?: string | null } | null
   roles?: Array<{ rol: string }>
   es_global?: boolean
+  perfil_activo?: string | null
 } | null): string {
   if (!usuario) return ''
-  if (usuario.servidor?.cargo) return usuario.servidor.cargo
+  // Como ETTE no actúa con su cargo de la entidad.
+  if (usuario.servidor?.cargo && usuario.perfil_activo !== 'ette') return usuario.servidor.cargo
   const rolCodes = new Set(usuario.roles?.map((r) => r.rol) ?? [])
   if (rolCodes.has('administrador')) return 'Administrador'
   if (rolCodes.has('ette')) return 'Titular ETTE'
@@ -39,11 +42,14 @@ function getRolEtiqueta(usuario: {
  * institucional (token --sidebar), submenú colapsable para anexos y topbar con selector de dependencia + usuario + logout.
  */
 export function AppLayout() {
-  const { usuario, permisos, cerrarSesion } = useAuth()
+  const { usuario, permisos, cerrarSesion, perfilPorElegir } = useAuth()
   const location = useLocation()
   const navigation = useNavigation()
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [cambioPasswordAbierto, setCambioPasswordAbierto] = useState(false)
+  const [cambioPerfilAbierto, setCambioPerfilAbierto] = useState(false)
+  const conDosPerfiles = (usuario?.perfiles?.length ?? 0) > 1
+  const perfilActual = usuario?.perfiles?.find((p) => p.perfil === usuario.perfil_activo)
   const [pospuesto, setPospuesto] = useState(cambioPasswordPospuesto)
   // Primera sesión con la contraseña inicial (DNI): se ofrece cambiarla al
   // ingresar; «Más tarde» la pospone hasta el próximo inicio de sesión.
@@ -299,6 +305,19 @@ export function AppLayout() {
                 </span>
               </p>
             </div>
+            {conDosPerfiles && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setCambioPerfilAbierto(true)}
+                className="text-xs gap-1.5 border-primary/40 text-primary"
+                aria-label="Cambiar de perfil"
+                title={`Perfil: ${perfilActual?.etiqueta ?? ''}. Clic para cambiar.`}
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{usuario?.perfil_activo === 'ette' ? 'ETTE' : 'Entidad'}</span>
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -326,9 +345,15 @@ export function AppLayout() {
           {navigation.state !== 'idle' && <p role="status" className="mb-3 text-xs text-muted-foreground">Cargando módulo…</p>}
           <Outlet />
         </main>
+        <PerfilAccesoDialog
+          open={cambioPerfilAbierto || perfilPorElegir}
+          esEleccionInicial={!cambioPerfilAbierto && perfilPorElegir}
+          onClose={() => setCambioPerfilAbierto(false)}
+        />
+        {/* La contraseña inicial se ofrece después de elegir el perfil, no a la vez. */}
         <CambiarPasswordDialog
-          open={cambioPasswordAbierto || ofrecerCambioInicial}
-          esPrimeraSesion={!cambioPasswordAbierto && ofrecerCambioInicial}
+          open={cambioPasswordAbierto || (ofrecerCambioInicial && !perfilPorElegir)}
+          esPrimeraSesion={!cambioPasswordAbierto && ofrecerCambioInicial && !perfilPorElegir}
           onClose={() => {
             if (!cambioPasswordAbierto && usuario?.debe_cambiar_password) {
               posponerCambioPassword()

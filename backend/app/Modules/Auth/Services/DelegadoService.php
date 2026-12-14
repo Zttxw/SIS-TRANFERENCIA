@@ -33,6 +33,8 @@ class DelegadoService
         'reemplazaA.usuario:id,dni,name',
     ];
 
+    public function __construct(private readonly SeparacionLados $separacion) {}
+
     /**
      * Designaciones vigentes del proceso activo.
      *
@@ -73,6 +75,7 @@ class DelegadoService
         $procesoId = $procesoId ?? $this->resolverProcesoActivoId();
         User::findOrFail($userId);
         $this->exigirCentroCosto($dependenciaId, $procesoId);
+        $this->separacion->exigirCompatible($userId, Rol::DELEGADO_ETTE, $dependenciaId, $procesoId);
 
         return AsignacionRol::firstOrCreate([
             'proceso_transferencia_id' => $procesoId,
@@ -131,6 +134,7 @@ class DelegadoService
             }
 
             User::findOrFail($nuevoUserId);
+            $this->separacion->exigirCompatible($nuevoUserId, Rol::DELEGADO_ETTE, (int) $anterior->dependencia_id, (int) $anterior->proceso_transferencia_id);
             $anterior->update(['revocada_en' => now(), 'revocada_por_id' => $usuario->id]);
 
             return AsignacionRol::create([

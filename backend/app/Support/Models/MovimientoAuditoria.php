@@ -30,6 +30,7 @@ class MovimientoAuditoria extends BaseModel
         'valores_anteriores',
         'valores_nuevos',
         'ip',
+        'perfil',
     ];
 
     protected function casts(): array

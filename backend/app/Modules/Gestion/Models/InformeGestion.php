@@ -65,6 +65,15 @@ class InformeGestion extends BaseModel
         ];
     }
 
+    /**
+     * El informe cuenta como presentado cuando tiene las secciones I
+     * (funciones) y II (logros); un borrador parcial no basta.
+     */
+    public function tieneSeccionesObligatorias(): bool
+    {
+        return ! empty($this->funciones) && ! empty($this->logros_items);
+    }
+
     /** @return BelongsTo<Dependencia, $this> */
     public function dependencia(): BelongsTo
     {

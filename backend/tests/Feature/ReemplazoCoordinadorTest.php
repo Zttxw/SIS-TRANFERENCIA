@@ -166,4 +166,23 @@ class ReemplazoCoordinadorTest extends TestCase
             'motivo' => 'Intento sin permiso del comité.',
         ])->assertForbidden();
     }
+
+    public function test_rechaza_con_422_reemplazar_por_el_responsable_del_centro(): void
+    {
+        $responsable = User::factory()->create();
+        AsignacionRol::factory()->rol(Rol::RESPONSABLE_CENTRO_COSTO)->create([
+            'user_id' => $responsable->id,
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->centro->id,
+        ]);
+        Sanctum::actingAs($this->comite);
+
+        $this->postJson("/api/delegados/{$this->designacion->id}/reemplazar", [
+            'user_id' => $responsable->id,
+            'motivo' => 'Renuncia al equipo de transferencia.',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('user_id');
+
+        $this->assertDatabaseHas('asignaciones_rol', ['id' => $this->designacion->id, 'revocada_en' => null]);
+    }
 }

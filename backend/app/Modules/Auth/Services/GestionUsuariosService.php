@@ -56,6 +56,8 @@ class GestionUsuariosService
         Rol::ETTE,
     ];
 
+    public function __construct(private readonly SeparacionLados $separacion) {}
+
     /**
      * Catálogo de roles asignables con su etiqueta y si requieren dependencia.
      * Lo consume el frontend para construir el formulario de asignación.
@@ -170,6 +172,7 @@ class GestionUsuariosService
         }
 
         User::findOrFail($userId);
+        $this->separacion->exigirCompatible($userId, $rol, $esGlobal ? null : $dependenciaId, $procesoId);
 
         return AsignacionRol::firstOrCreate([
             'proceso_transferencia_id' => $procesoId,

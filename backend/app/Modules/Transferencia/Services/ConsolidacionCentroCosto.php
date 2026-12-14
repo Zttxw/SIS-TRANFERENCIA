@@ -146,10 +146,10 @@ class ConsolidacionCentroCosto
             ->groupBy('dependencia_id')->pluck('total', 'dependencia_id');
 
         return [
-            // El informe cuenta cuando el responsable lo guardó con funciones (fase 5).
+            // El informe cuenta cuando el responsable registró las secciones I y II (fase 5).
             'informes' => InformeGestion::query()->where('proceso_transferencia_id', $procesoId)
-                ->whereIn('dependencia_id', $ids)->get(['dependencia_id', 'funciones'])
-                ->mapWithKeys(fn (InformeGestion $informe): array => [$informe->dependencia_id => ! empty($informe->funciones)]),
+                ->whereIn('dependencia_id', $ids)->get(['dependencia_id', 'funciones', 'logros_items'])
+                ->mapWithKeys(fn (InformeGestion $informe): array => [$informe->dependencia_id => $informe->tieneSeccionesObligatorias()]),
             'acervo_fisico' => $contar(AcervoDocumental::class, TipoAcervo::FISICO),
             'acervo_digital' => $contar(AcervoDocumental::class, TipoAcervo::DIGITAL),
             'bienes' => $contar(BienPatrimonial::class),

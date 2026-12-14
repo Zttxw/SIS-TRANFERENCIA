@@ -6,11 +6,14 @@ namespace App\Modules\Auth\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Auth\Requests\LoginRequest;
 use App\Modules\Auth\Services\AutenticacionService;
+use App\Support\Enums\PerfilAcceso;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class AuthController extends Controller
 {
@@ -79,6 +82,44 @@ class AuthController extends Controller
     }
 
     /**
+     * Quien tiene roles de la entidad y del ETTE elige con cuál actúa en esta
+     * sesión; devuelve el perfil ya acotado al lado elegido.
+     */
+    public function cambiarPerfil(Request $request): JsonResponse
+    {
+        /** @var User $usuario */
+        $usuario = $request->user();
+
+        $datos = $request->validate([
+            'perfil' => ['required', Rule::enum(PerfilAcceso::class)],
+        ]);
+
+        $this->auth->cambiarPerfil($usuario, PerfilAcceso::from($datos['perfil']));
+
+        return ApiResponse::success($this->perfil($usuario), 'Perfil cambiado.');
+    }
+
+    /**
+     * Perfiles en los que el usuario tiene roles, con un resumen de cada uno
+     * (roles y centros de costo) para que elija con cuál actuar.
+     *
+     * @return list<array{perfil: string, etiqueta: string, roles: list<string>}>
+     */
+    private function perfilesDe(User $usuario): array
+    {
+        $asignaciones = AsignacionRol::query()->with('dependencia:id,codigo,nombre')
+            ->where('user_id', $usuario->id)->orderBy('id')->get();
+
+        return array_map(fn (PerfilAcceso $perfil): array => [
+            'perfil' => $perfil->value,
+            'etiqueta' => $perfil->etiqueta(),
+            'roles' => $asignaciones->filter(fn (AsignacionRol $a): bool => $a->rol->perfil() === $perfil)
+                ->map(fn (AsignacionRol $a): string => $a->rol->etiqueta().($a->dependencia ? ' · '.$a->dependencia->codigo.' '.$a->dependencia->nombre : ''))
+                ->unique()->values()->all(),
+        ], $usuario->perfilesDisponibles());
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function perfil(User $usuario): array
@@ -97,6 +138,8 @@ class AuthController extends Controller
             'email' => $usuario->email,
             'activo' => $usuario->activo,
             'debe_cambiar_password' => $usuario->debe_cambiar_password,
+            'perfil_activo' => $usuario->perfilActivo()?->value,
+            'perfiles' => $this->perfilesDe($usuario),
             'es_global' => $usuario->tieneAmbitoGlobal(),
             'modulos' => config('modulos'),
             'dependencias_ambito' => $usuario->dependenciasEnAmbito(),

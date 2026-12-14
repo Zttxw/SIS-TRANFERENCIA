@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Concerns;
 
+use App\Models\User;
 use App\Support\Models\MovimientoAuditoria;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
@@ -40,12 +41,15 @@ trait Auditable
      */
     protected function registrarAuditoria(string $evento, ?array $anteriores, ?array $nuevos): void
     {
+        $usuario = auth()->user();
+
         $this->movimientosAuditoria()->create([
-            'user_id' => auth()->id(),
+            'user_id' => $usuario?->getAuthIdentifier(),
             'evento' => $evento,
             'valores_anteriores' => $this->filtrarAuditables($anteriores),
             'valores_nuevos' => $this->filtrarAuditables($nuevos),
             'ip' => request()?->ip(),
+            'perfil' => $usuario instanceof User ? $usuario->perfilParaBitacora() : null,
         ]);
     }
 

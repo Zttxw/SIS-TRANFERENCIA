@@ -57,7 +57,10 @@ class ImportacionDelegadosService
         'observacion' => 'observacion',
     ];
 
-    public function __construct(private readonly DelegadoService $delegados) {}
+    public function __construct(
+        private readonly DelegadoService $delegados,
+        private readonly SeparacionLados $separacion,
+    ) {}
 
     /**
      * Lee la primera hoja de la plantilla.
@@ -171,7 +174,9 @@ class ImportacionDelegadosService
                 $cuenta = $cuentas->get($fila['dni']);
                 if ($cuenta !== null) {
                     $resultado['nombre'] = $cuenta->name;
-                    $error = $cuenta->activo ? null : 'La cuenta de este DNI está desactivada.';
+                    $error = $cuenta->activo
+                        ? $this->separacion->motivoIncompatibilidad($cuenta->id, Rol::DELEGADO_ETTE, $centro->id, $procesoId)
+                        : 'La cuenta de este DNI está desactivada.';
                     $yaAsignado = ($vigentes->get($centro->id) ?? collect())->contains('user_id', $cuenta->id);
                     $resultado['accion'] = $yaAsignado ? self::ACCION_YA_ASIGNADO : self::ACCION_ASIGNAR;
                 } elseif (isset($dnisNuevos[$fila['dni']])) {
