@@ -45,15 +45,50 @@ class PdfService
      */
     public function binario(string $vista, array $datos, string $tamano = 'a4', string $orientacion = 'portrait'): string
     {
-        $pdf = Pdf::loadView($vista, $datos)
-            ->setPaper($tamano, $orientacion)
-            ->setOption('isRemoteEnabled', false)
-            ->setOption('isHtml5ParserEnabled', true)
-            ->setOption('defaultFont', 'DejaVu Sans');
-        $pdf->render();
-        $this->numerarPaginas($pdf->getDomPDF());
+        $limiteAnterior = ini_get('memory_limit');
+        $series = array_sum(array_map(
+            static fn (array $grupo): int => count($grupo['series'] ?? []),
+            $datos['grupos'] ?? [],
+        ));
+        $ampliarMemoria = $vista === 'pdf.anexo03' && $series >= 1000
+            && $this->limiteMemoriaEnBytes($limiteAnterior) < 1536 * 1024 * 1024;
 
-        return $pdf->output();
+        if ($ampliarMemoria) {
+            ini_set('memory_limit', '1536M');
+        }
+
+        try {
+            $pdf = Pdf::loadView($vista, $datos)
+                ->setPaper($tamano, $orientacion)
+                ->setOption('isRemoteEnabled', false)
+                ->setOption('isHtml5ParserEnabled', true)
+                ->setOption('defaultFont', 'DejaVu Sans');
+            $pdf->render();
+            $this->numerarPaginas($pdf->getDomPDF());
+
+            return $pdf->output();
+        } finally {
+            if ($ampliarMemoria && $limiteAnterior !== false) {
+                ini_set('memory_limit', $limiteAnterior);
+            }
+        }
+    }
+
+    private function limiteMemoriaEnBytes(string|false $limite): int
+    {
+        if ($limite === false || $limite === '-1') {
+            return PHP_INT_MAX;
+        }
+
+        $valor = (int) $limite;
+        $unidad = strtolower(substr($limite, -1));
+
+        return match ($unidad) {
+            'g' => $valor * 1024 * 1024 * 1024,
+            'm' => $valor * 1024 * 1024,
+            'k' => $valor * 1024,
+            default => $valor,
+        };
     }
 
     /**
