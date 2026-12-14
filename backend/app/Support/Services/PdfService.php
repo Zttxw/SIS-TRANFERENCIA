@@ -68,8 +68,14 @@ class PdfService
 
             return $pdf->output();
         } finally {
+            unset($pdf);
+            gc_collect_cycles();
+
             if ($ampliarMemoria && $limiteAnterior !== false) {
-                ini_set('memory_limit', $limiteAnterior);
+                $limiteAnteriorBytes = $this->limiteMemoriaEnBytes($limiteAnterior);
+                if (memory_get_usage(false) < $limiteAnteriorBytes) {
+                    ini_set('memory_limit', $limiteAnterior);
+                }
             }
         }
     }
