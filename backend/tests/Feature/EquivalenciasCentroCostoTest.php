@@ -245,6 +245,11 @@ class EquivalenciasCentroCostoTest extends TestCase
             {
                 return collect();
             }
+
+            public function obtenerCodigosDeBaja(?string $codigoCentroCosto = null): Collection
+            {
+                return collect();
+            }
         };
     }
 }

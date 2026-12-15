@@ -33,4 +33,11 @@ interface SigaConnectorInterface
      * @return Collection<int, array{codigo: string, nombre: string, sede: ?string}>
      */
     public function obtenerCentrosCosto(): Collection;
+
+    /**
+     * Obtiene los códigos patrimoniales que el SIGA marca como dados de baja.
+     *
+     * @return Collection<int, string>
+     */
+    public function obtenerCodigosDeBaja(?string $codigoCentroCosto = null): Collection;
 }

@@ -160,4 +160,19 @@ class SigaPatrimonioConnector implements SigaConnectorInterface
             'sede' => isset($r->sede) ? (string) $r->sede : null,
         ]);
     }
+
+    /**
+     * Obtiene los códigos patrimoniales dados de baja (ESTADO_ACTUAL = 'N').
+     *
+     * @return Collection<int, string>
+     */
+    public function obtenerCodigosDeBaja(?string $codigoCentroCosto = null): Collection
+    {
+        return $this->db->table("{$this->prefix}SIG_PATRIMONIO")
+            ->where('ESTADO_ACTUAL', 'N')
+            ->when($codigoCentroCosto !== null, fn ($consulta) => $consulta->where('CENTRO_COSTO', $codigoCentroCosto))
+            ->pluck('CODIGO_ACTIVO')
+            ->map(fn ($codigo) => (string) $codigo)
+            ->values();
+    }
 }

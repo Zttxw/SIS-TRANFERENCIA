@@ -16,6 +16,7 @@ use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Support\Enums\EstadoVerificacionBien;
 use App\Support\Enums\FuenteDato;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -34,7 +35,7 @@ class IngestaPatrimonioSiga
      *
      * @param  string|null  $codigoCentroCosto  filtro por centro de costo (ej: 01.03.07.04 para OTI)
      * @param  bool  $usarSqlite  usar réplica SQLite local
-     * @return array{dependencias: int, servidores: int, bienes: int, valor_total: float}
+     * @return array{dependencias: int, servidores: int, bienes: int, valor_total: float, bajas_retiradas: int, bajas_verificadas: list<string>}
      */
     public function ejecutar(ProcesoTransferencia $proceso, ?string $codigoCentroCosto = null, bool $usarSqlite = false): array
     {
@@ -63,6 +64,10 @@ class IngestaPatrimonioSiga
             ? $this->sigaConnector->obtenerBienesPorCentroCosto($codigoCentroCosto)
             : $this->obtenerTodosLosBienesActivos($centrosCosto);
 
+        $codigosDeBaja = $this->sigaConnector->obtenerCodigosDeBaja($codigoCentroCosto)
+            ->diff($bienes->map(fn (SigaBienDTO $bien) => $bien->codigoPatrimonial));
+        $bajas = ['retiradas' => 0, 'verificadas' => []];
+
         $contadorBienes = 0;
         $valorTotal = 0.0;
         $mapaServidores = [];
@@ -71,6 +76,8 @@ class IngestaPatrimonioSiga
         DB::transaction(function () use (
             $proceso,
             $bienes,
+            $codigosDeBaja,
+            &$bajas,
             $mapaDependencias,
             &$mapaServidores,
             &$contadorBienes,
@@ -156,6 +163,8 @@ class IngestaPatrimonioSiga
                 $contadorBienes++;
                 $valorTotal += (float) ($item->valorAdquisicion ?? 0.0);
             }
+
+            $bajas = $this->retirarBajas($proceso, $codigosDeBaja);
         });
 
         return [
@@ -163,7 +172,46 @@ class IngestaPatrimonioSiga
             'servidores' => count($mapaServidores),
             'bienes' => $contadorBienes,
             'valor_total' => $valorTotal,
+            'bajas_retiradas' => $bajas['retiradas'],
+            'bajas_verificadas' => $bajas['verificadas'],
         ];
+    }
+
+    /**
+     * Retira (borrado lógico) los bienes que el SIGA dio de baja. Los que ya
+     * tienen verificación física se conservan y se informan, para no perder el
+     * avance declarado por los servidores.
+     *
+     * @param  Collection<int, string>  $codigosDeBaja
+     * @return array{retiradas: int, verificadas: list<string>}
+     */
+    protected function retirarBajas(ProcesoTransferencia $proceso, Collection $codigosDeBaja): array
+    {
+        $retiradas = 0;
+        $verificadas = [];
+
+        foreach ($codigosDeBaja->chunk(500) as $codigos) {
+            $bienes = BienPatrimonial::query()
+                ->with('verificacion')
+                ->where('proceso_transferencia_id', $proceso->id)
+                ->where('fuente', FuenteDato::SIGA->value)
+                ->whereIn('codigo_patrimonial', $codigos->values()->all())
+                ->get();
+
+            foreach ($bienes as $bien) {
+                $estado = $bien->verificacion?->estado;
+                if ($estado !== null && $estado !== EstadoVerificacionBien::PENDIENTE) {
+                    $verificadas[] = $bien->codigo_patrimonial;
+
+                    continue;
+                }
+
+                $bien->delete();
+                $retiradas++;
+            }
+        }
+
+        return ['retiradas' => $retiradas, 'verificadas' => $verificadas];
     }
 
     /**

@@ -65,9 +65,15 @@ class IngestarSiga extends Command
                 ['Servidores Responsables vinculados', $metricas['servidores']],
                 ['Bienes Patrimoniales importados (Anexo 04)', $metricas['bienes']],
                 ['Valor Total Adquisición (S/)', number_format($metricas['valor_total'], 2)],
+                ['Bienes de baja retirados', $metricas['bajas_retiradas']],
+                ['Bienes de baja ya verificados (conservados)', count($metricas['bajas_verificadas'])],
             ];
 
             $this->table(['Métrica', 'Valor'], $filas);
+
+            if ($metricas['bajas_verificadas'] !== []) {
+                $this->warn('De baja en el SIGA pero con verificación física; revíselos: '.implode(', ', $metricas['bajas_verificadas']));
+            }
 
             return self::SUCCESS;
         } catch (Throwable $e) {
