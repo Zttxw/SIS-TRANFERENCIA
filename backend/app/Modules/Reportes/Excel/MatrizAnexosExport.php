@@ -30,7 +30,7 @@ class MatrizAnexosExport implements FromArray, ShouldAutoSize, WithHeadings, Wit
         return [
             'Código', 'Centro de costo', 'Nivel', 'Encargado', 'Estado entrega',
             'A02', 'A03-A', 'A03-B', 'A04', 'A05', 'A06',
-            'Obs. vigentes', 'Bienes', 'Verificados', '% Patrimonio',
+            'Obs. vigentes', 'Bienes', 'Verificados', '% Anexos',
         ];
     }
 
@@ -52,7 +52,7 @@ class MatrizAnexosExport implements FromArray, ShouldAutoSize, WithHeadings, Wit
             $f['observaciones_vigentes'],
             $f['patrimonio_total'],
             $f['patrimonio_confirmados'],
-            $f['patrimonio_porcentaje'].' %',
+            round(((int) ($f['anexos_completados'] ?? 0) / 6) * 100, 1).' %',
         ], $this->data['filas']);
     }
 

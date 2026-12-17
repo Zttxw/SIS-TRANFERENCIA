@@ -128,7 +128,7 @@ class ReportesController extends Controller
 
         [$headings, $filas, $metricas] = match ($reporte) {
             'matriz-anexos' => [
-                ['Código', 'Centro de costo', 'Nivel', 'Estado', 'A02', 'A03-A', 'A03-B', 'A04', 'A05', 'A06', 'Obs. vigentes', 'Bienes', 'Verif.', '% Patr.'],
+                ['Código', 'Centro de costo', 'Nivel', 'Estado', 'A02', 'A03-A', 'A03-B', 'A04', 'A05', 'A06', 'Obs. vigentes', 'Bienes', 'Verif.', '% Anexos'],
                 array_map(fn (array $f): array => [
                     $f['codigo'], $f['nombre'], $f['nivel'], ucfirst((string) $f['estado_entrega']),
                     $this->etiquetaEstadoAnexo($f['anexo_02']),
@@ -138,7 +138,7 @@ class ReportesController extends Controller
                     $this->etiquetaEstadoAnexo($f['anexo_05']),
                     $this->etiquetaEstadoAnexo($f['anexo_06']),
                     $f['observaciones_vigentes'], $f['patrimonio_total'], $f['patrimonio_confirmados'],
-                    $f['patrimonio_porcentaje'].' %',
+                    round(((int) ($f['anexos_completados'] ?? 0) / 6) * 100, 1).' %',
                 ], $datos['filas']),
                 [
                     'Dependencias' => $datos['metricas']['total_dependencias'] ?? 0,
