@@ -7,7 +7,7 @@ export const firmaperuService = {
   async previsualizar(tipo: TipoDocumentoFirma, dependenciaId: number, signal: AbortSignal, soloGenerado = false) {
     const res = await api.get<Blob>('/firmaperu/previsualizar', {
       params: { tipo_documento: tipo, dependencia_id: dependenciaId, solo_generado: soloGenerado ? 1 : 0 },
-      responseType: 'blob', signal, timeout: 60000,
+      responseType: 'blob', signal, timeout: 300000,
     })
     return res.data
   },
@@ -40,7 +40,7 @@ export const firmaperuService = {
     const res = await api.post<ApiSuccess<{ borrador_generado: boolean; borrador_generado_en: string }>>(
       '/firmaperu/generar-borrador',
       { tipo_documento: tipo, dependencia_id: dependenciaId },
-      { timeout: 60000 },
+      { timeout: 300000 },
     )
     return res.data.data
   },

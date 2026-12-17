@@ -50,11 +50,16 @@ class PdfService
             static fn (array $grupo): int => count($grupo['series'] ?? []),
             $datos['grupos'] ?? [],
         ));
-        $ampliarMemoria = $vista === 'pdf.anexo03' && $series >= 1000
-            && $this->limiteMemoriaEnBytes($limiteAnterior) < 1536 * 1024 * 1024;
+        $memoriaObjetivoMb = match (true) {
+            $vista === 'pdf.anexo03' && $series >= 2500 => 3072,
+            $vista === 'pdf.anexo03' && $series >= 1000 => 1536,
+            default => 0,
+        };
+        $ampliarMemoria = $memoriaObjetivoMb > 0
+            && $this->limiteMemoriaEnBytes($limiteAnterior) < $memoriaObjetivoMb * 1024 * 1024;
 
         if ($ampliarMemoria) {
-            ini_set('memory_limit', '1536M');
+            ini_set('memory_limit', $memoriaObjetivoMb.'M');
         }
 
         try {
