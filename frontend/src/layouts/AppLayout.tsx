@@ -1,12 +1,16 @@
-import { ArrowLeftRight, ChevronDown, ChevronRight, FolderTree, KeyRound, LogOut, Menu, X } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, ChevronRight, FolderTree, KeyRound, LogOut, Menu, Wrench, X } from 'lucide-react'
 import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation, useNavigation } from 'react-router-dom'
+import { toast } from 'sonner'
 
 import { useAuth } from '@/auth/hooks'
 import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/components/ui/confirm-dialog'
 import { CambiarPasswordDialog } from '@/features/auth/CambiarPasswordDialog'
 import { PerfilAccesoDialog } from '@/features/auth/PerfilAccesoDialog'
 import { DependenciaSelector } from '@/features/organization/DependenciaSelector'
+import { api } from '@/lib/api'
 import { cambioPasswordPospuesto, posponerCambioPassword } from '@/lib/token'
 import { cn } from '@/lib/utils'
 
@@ -43,6 +47,8 @@ function getRolEtiqueta(usuario: {
  */
 export function AppLayout() {
   const { usuario, permisos, cerrarSesion, perfilPorElegir } = useAuth()
+  const confirmar = useConfirm()
+  const queryClient = useQueryClient()
   const location = useLocation()
   const navigation = useNavigation()
   const [menuAbierto, setMenuAbierto] = useState(false)
@@ -72,6 +78,43 @@ export function AppLayout() {
   const infoEstructura = getInfoEstructura(false)
   const infoEstructuraSubmenu = getInfoEstructura(true)
   const roles = new Set(usuario?.roles.map(({ rol }) => rol) ?? [])
+  const esAdmin = roles.has('administrador')
+  const { data: estadoMantenimiento } = useQuery({
+    queryKey: ['admin', 'mantenimiento'],
+    queryFn: async () => {
+      const res = await api.get<{ data: { activo: boolean; activado_en: string | null; activado_por: string | null } }>(
+        '/admin/mantenimiento',
+      )
+      return res.data.data
+    },
+    enabled: esAdmin,
+    staleTime: 15000,
+  })
+  const mantenimientoMut = useMutation({
+    mutationFn: async (activo: boolean) => {
+      const res = await api.post<{ data: { activo: boolean; activado_en: string | null; activado_por: string | null }; message: string }>(
+        '/admin/mantenimiento',
+        { activo },
+      )
+      return res.data
+    },
+    onSuccess: (res) => {
+      queryClient.setQueryData(['admin', 'mantenimiento'], res.data)
+      toast.success(res.message)
+    },
+  })
+  const alternarMantenimiento = async () => {
+    const proximo = !estadoMantenimiento?.activo
+    const ok = await confirmar({
+      title: proximo ? 'Activar modo mantenimiento' : 'Desactivar modo mantenimiento',
+      description: proximo
+        ? 'Todos los usuarios (responsables, servidores, ETTE y ETTS) verán la pantalla de mantenimiento y no podrán ingresar ni guardar datos. Solo los administradores seguirán teniendo acceso.'
+        : 'El sistema volverá a estar disponible para todos los usuarios.',
+      confirmText: proximo ? 'Activar mantenimiento' : 'Habilitar sistema',
+      variant: proximo ? 'destructive' : 'default',
+    })
+    if (ok) mantenimientoMut.mutate(proximo)
+  }
   const soloEtte = roles.has('ette') && !roles.has('etts') && !roles.has('administrador')
   const soloEtts = roles.has('etts') && !roles.has('ette') && !roles.has('administrador')
   const soloDelegado =
@@ -318,6 +361,25 @@ export function AppLayout() {
                 <span className="hidden md:inline">{usuario?.perfil_activo === 'ette' ? 'ETTE' : 'Entidad'}</span>
               </Button>
             )}
+            {esAdmin && (
+              <Button
+                variant={estadoMantenimiento?.activo ? 'destructive' : 'outline'}
+                size="sm"
+                onClick={() => void alternarMantenimiento()}
+                disabled={mantenimientoMut.isPending}
+                className="text-xs gap-1.5 cursor-pointer"
+                title={
+                  estadoMantenimiento?.activo
+                    ? 'Modo mantenimiento ACTIVO. Clic para rehabilitar el sistema.'
+                    : 'Activar pantalla de mantenimiento para los usuarios'
+                }
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">
+                  {estadoMantenimiento?.activo ? 'Mantenimiento activo' : 'Mantenimiento'}
+                </span>
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -340,6 +402,26 @@ export function AppLayout() {
             </Button>
           </div>
         </header>
+
+        {esAdmin && estadoMantenimiento?.activo && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/40 bg-amber-500/15 px-4 py-2 text-xs text-amber-950 dark:text-amber-200">
+            <div className="flex items-center gap-2 font-medium">
+              <Wrench className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+              <span>
+                <strong>Modo mantenimiento activo:</strong> los demás usuarios ven la pantalla de mantenimiento y no pueden ingresar ni registrar información.
+              </span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void alternarMantenimiento()}
+              disabled={mantenimientoMut.isPending}
+              className="h-7 border-amber-600/40 bg-background text-xs font-semibold cursor-pointer"
+            >
+              Desactivar mantenimiento
+            </Button>
+          </div>
+        )}
 
         <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-6">
           {navigation.state !== 'idle' && <p role="status" className="mb-3 text-xs text-muted-foreground">Cargando módulo…</p>}

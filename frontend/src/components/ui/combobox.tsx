@@ -28,7 +28,17 @@ interface ComboboxProps<V extends string | number> {
   onBuscar?: (texto: string) => void
   id?: string
   className?: string
+  popoverClassName?: string
+  searchPlaceholder?: string
+  'aria-label'?: string
   'aria-invalid'?: boolean
+}
+
+function normalizarBusqueda(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
 }
 
 /**
@@ -48,6 +58,9 @@ export function Combobox<V extends string | number = string>({
   onBuscar,
   id,
   className,
+  popoverClassName,
+  searchPlaceholder = 'Escriba código o nombre para buscar…',
+  'aria-label': ariaLabel,
   'aria-invalid': ariaInvalid,
 }: ComboboxProps<V>) {
   const [abierto, setAbierto] = React.useState(false)
@@ -59,12 +72,11 @@ export function Combobox<V extends string | number = string>({
 
   const filtradas = React.useMemo(() => {
     if (onBuscar || !texto.trim()) return options
-    const q = texto.toLowerCase()
-    return options.filter(
-      (o) =>
-        o.label.toLowerCase().includes(q) ||
-        (o.descripcion?.toLowerCase().includes(q) ?? false),
-    )
+    const terminos = normalizarBusqueda(texto).split(/\s+/).filter(Boolean)
+    return options.filter((o) => {
+      const base = normalizarBusqueda(`${o.label} ${o.descripcion ?? ''}`)
+      return terminos.every((t) => base.includes(t))
+    })
   }, [options, texto, onBuscar])
 
   const seleccionada = options.find((o) => o.value === value) ?? null
@@ -117,10 +129,11 @@ export function Combobox<V extends string | number = string>({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={abierto}
+        aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
         onClick={() => (abierto ? setAbierto(false) : abrir())}
         className={cn(
-          'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors',
+          'flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-1 text-xs font-medium text-foreground shadow-sm transition-colors',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           'disabled:cursor-not-allowed disabled:opacity-50',
           ariaInvalid && 'border-destructive ring-destructive/30',
@@ -146,9 +159,14 @@ export function Combobox<V extends string | number = string>({
       </button>
 
       {abierto && (
-        <div className="absolute z-50 mt-1 w-full overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md">
+        <div
+          className={cn(
+            'absolute left-0 z-50 mt-1 w-full overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-lg',
+            popoverClassName,
+          )}
+        >
           <div className="flex items-center gap-2 border-b px-2.5 py-1.5">
-            <Search className="h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
             <input
               ref={inputRef}
               value={texto}
@@ -158,12 +176,27 @@ export function Combobox<V extends string | number = string>({
                 onBuscar?.(e.target.value)
               }}
               onKeyDown={alTecla}
-              placeholder="Escriba para filtrar…"
-              className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              placeholder={searchPlaceholder}
+              className="h-7 w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
             />
+            {texto && (
+              <button
+                type="button"
+                aria-label="Borrar búsqueda"
+                onClick={() => {
+                  setTexto('')
+                  setActivo(0)
+                  onBuscar?.('')
+                  inputRef.current?.focus()
+                }}
+                className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
             {loading && <Spinner className="h-3.5 w-3.5" />}
           </div>
-          <ul ref={listaRef} role="listbox" className="max-h-64 overflow-auto p-1">
+          <ul ref={listaRef} role="listbox" className="max-h-72 overflow-auto p-1">
             {filtradas.length === 0 ? (
               <li className="px-2 py-3 text-center text-xs text-muted-foreground">
                 {loading ? 'Buscando…' : vacioTexto}
@@ -179,8 +212,9 @@ export function Combobox<V extends string | number = string>({
                     onMouseEnter={() => setActivo(i)}
                     onClick={() => elegir(opt)}
                     className={cn(
-                      'flex cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-sm',
+                      'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs',
                       i === activo && 'bg-accent text-accent-foreground',
+                      sel && 'font-semibold',
                     )}
                   >
                     <span className="min-w-0">

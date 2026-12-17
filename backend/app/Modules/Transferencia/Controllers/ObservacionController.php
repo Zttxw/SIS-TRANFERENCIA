@@ -57,7 +57,7 @@ class ObservacionController extends Controller
         $dependencia = Dependencia::findOrFail((int) ($observable?->dependencia_id ?? $datos['dependencia_id']));
 
         $this->autorizarDependencia($request->user(), $dependencia->id);
-        $this->firmantes->exigirOperador($request->user(), $dependencia->id);
+        $this->firmantes->exigirOperadorOFirmanteEtte($request->user(), $dependencia->id);
 
         $observacion = $this->observaciones->registrar(
             dependencia: $dependencia,
@@ -76,7 +76,7 @@ class ObservacionController extends Controller
     public function retirar(Request $request, int $id): JsonResponse
     {
         $observacion = $this->cargarEnAmbito($request, $id);
-        $this->firmantes->exigirOperador($request->user(), $observacion->dependencia_id);
+        $this->firmantes->exigirOperadorOFirmanteEtte($request->user(), $observacion->dependencia_id);
 
         return ApiResponse::success($this->observaciones->retirar($observacion, $request->user()), 'Observación retirada.');
     }

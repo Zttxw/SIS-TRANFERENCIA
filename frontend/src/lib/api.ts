@@ -37,9 +37,14 @@ api.interceptors.request.use((config) => {
  * importar React aquí.
  */
 let alCaducarSesion: (() => void) | null = null
+let alCambiarMantenimiento: ((enMantenimiento: boolean) => void) | null = null
 
 export function registrarManejadorSesionCaducada(fn: () => void): void {
   alCaducarSesion = fn
+}
+
+export function registrarManejadorMantenimiento(fn: (enMantenimiento: boolean) => void): void {
+  alCambiarMantenimiento = fn
 }
 
 api.interceptors.response.use(
@@ -60,6 +65,10 @@ api.interceptors.response.use(
     const { status, data } = error.response
     const message =
       data?.message ?? error.message ?? 'Ocurrió un error inesperado.'
+
+    if (status === 503) {
+      alCambiarMantenimiento?.(true)
+    }
 
     if (status === 401 && perteneceASesionActual(error.config?.headers.get('Authorization'), obtenerToken())) {
       limpiarToken()

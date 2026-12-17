@@ -1,8 +1,10 @@
+import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Building2, UserCheck } from 'lucide-react'
 
 import { useAuth, useDependenciaActiva } from '@/auth/hooks'
 import { Badge } from '@/components/ui/badge'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { cn } from '@/lib/utils'
 
 import { listarDependencias } from './dependencias.service'
@@ -25,6 +27,23 @@ export function DependenciaSelector({ className }: { className?: string }) {
     enabled: esGlobal || (usuario?.dependencias_ambito?.length ?? 0) > 0,
   })
 
+  const opcionesDependencias = useMemo<ComboboxOption<number>[]>(
+    () =>
+      (data ?? []).map((d) => ({
+        value: d.id,
+        label: `[${d.codigo}] · ${d.nombre}`,
+      })),
+    [data],
+  )
+
+  const opcionesGlobales = useMemo<ComboboxOption<number>[]>(
+    () => [
+      { value: 0, label: '🏛️ Monitoreo Global (Todo el Municipio)' },
+      ...opcionesDependencias,
+    ],
+    [opcionesDependencias],
+  )
+
   if (isError) {
     return (
       <span className="text-xs text-muted-foreground">
@@ -38,6 +57,9 @@ export function DependenciaSelector({ className }: { className?: string }) {
     Boolean(
       usuario?.roles?.some((r) => r.rol === 'responsable_centro_costo'),
     )
+  const esCoordinadorEtte = Boolean(
+    usuario?.roles?.some((r) => r.rol === 'delegado_ette'),
+  ) && !esJefe
 
   // Dependencia actualmente activa encontrada en los datos o en el perfil
   const dependenciaActual =
@@ -82,6 +104,13 @@ export function DependenciaSelector({ className }: { className?: string }) {
             <UserCheck className="mr-1 h-3 w-3" />
             Jefatura
           </Badge>
+        ) : esCoordinadorEtte ? (
+          <Badge
+            variant="outline"
+            className="ml-auto shrink-0 border-primary/40 bg-primary/15 text-primary text-mini font-bold px-1.5 py-0 uppercase"
+          >
+            Coordinador ETTE
+          </Badge>
         ) : (
           <Badge
             variant="outline"
@@ -98,44 +127,43 @@ export function DependenciaSelector({ className }: { className?: string }) {
   if (!esGlobal && data && data.length > 1) {
     return (
       <div className={cn('relative flex items-center', className)}>
-        <select
+        <Combobox<number>
           aria-label="Dependencia subordinada activa"
           disabled={isLoading}
-          value={dependenciaId ?? data[0]?.id ?? ''}
-          onChange={(e) => setDependenciaId(Number(e.target.value))}
-          className="h-9 w-full max-w-sm rounded-lg border border-primary/30 bg-background px-3 text-xs font-medium text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          {data.map((d) => (
-            <option key={d.id} value={d.id}>
-              [{d.codigo}] · {d.nombre}
-            </option>
-          ))}
-        </select>
+          loading={isLoading}
+          clearable={false}
+          options={opcionesDependencias}
+          value={dependenciaId ?? data[0]?.id ?? null}
+          onChange={(val) => {
+            if (val !== null) setDependenciaId(val)
+          }}
+          placeholder="Buscar dependencia subordinada…"
+          searchPlaceholder="Escriba código o nombre del centro de costo…"
+          vacioTexto="No se encontró ningún centro de costo"
+          className="w-full max-w-md"
+          popoverClassName="sm:min-w-[28rem] max-w-[min(36rem,calc(100vw-2rem))]"
+        />
       </div>
     )
   }
 
-  // Caso 3: Superjefe / Administrador / ETTS (Ámbito institucional completo)
+  // Caso 3: Superjefe / Administrador / ETTS / ETTE (Ámbito institucional completo)
   return (
     <div className={cn('relative flex items-center', className)}>
-      <select
+      <Combobox<number>
         aria-label="Dependencia institucional activa"
         disabled={isLoading}
-        value={dependenciaId ?? ''}
-        onChange={(e) =>
-          setDependenciaId(e.target.value ? Number(e.target.value) : null)
-        }
-        className="h-9 w-full max-w-sm rounded-lg border border-input bg-background px-3 text-xs font-medium text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-      >
-        <option value="" className="font-semibold text-primary">
-          🏛️ Monitoreo Global (Todo el Municipio)
-        </option>
-        {data?.map((d) => (
-          <option key={d.id} value={d.id}>
-            [{d.codigo}] · {d.nombre}
-          </option>
-        ))}
-      </select>
+        loading={isLoading}
+        clearable={dependenciaId !== null}
+        options={opcionesGlobales}
+        value={dependenciaId ?? 0}
+        onChange={(val) => setDependenciaId(!val || val === 0 ? null : val)}
+        placeholder="🏛️ Monitoreo Global (Todo el Municipio)"
+        searchPlaceholder="Escriba código o nombre del centro de costo…"
+        vacioTexto="No se encontró ningún centro de costo"
+        className="w-full max-w-md"
+        popoverClassName="sm:min-w-[28rem] max-w-[min(36rem,calc(100vw-2rem))]"
+      />
     </div>
   )
 }

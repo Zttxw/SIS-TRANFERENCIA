@@ -25,8 +25,15 @@ use App\Modules\Transferencia\Controllers\FirmaperuController;
 use App\Modules\Transferencia\Controllers\ObservacionController;
 use App\Modules\Transferencia\Controllers\TransferenciaController;
 use App\Support\Http\EvidenciaController;
+use App\Support\Services\MantenimientoService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Estado público de disponibilidad (devuelve 503 automático en mantenimiento para no administradores).
+Route::get('/estado', fn (MantenimientoService $mantenimiento) => response()->json([
+    'ok' => true,
+    ...$mantenimiento->estado(),
+]));
 
 // Autenticación por DNI + contraseña (plan §5).
 Route::post('/auth/login', [AuthController::class, 'login']);
@@ -264,5 +271,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('evidencias')->group(function () {
         Route::post('/', [EvidenciaController::class, 'store'])->middleware('permiso:anexos.registrar');
         Route::get('/{id}/descargar', [EvidenciaController::class, 'download'])->middleware('permiso:anexos.ver');
+    });
+
+    // Control de modo mantenimiento desde el panel de administración.
+    Route::prefix('admin/mantenimiento')->middleware('permiso:parametros.gestionar')->group(function () {
+        Route::get('/', fn (MantenimientoService $mantenimiento) => response()->json(['data' => $mantenimiento->estado()]));
+        Route::post('/', function (Request $request, MantenimientoService $mantenimiento) {
+            $datos = $request->validate(['activo' => 'required|boolean']);
+
+            return response()->json([
+                'data' => $mantenimiento->establecer((bool) $datos['activo'], $request->user()),
+                'message' => $datos['activo'] ? 'Modo mantenimiento activado.' : 'Modo mantenimiento desactivado.',
+            ]);
+        });
     });
 });

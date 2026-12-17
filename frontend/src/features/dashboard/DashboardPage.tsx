@@ -63,6 +63,10 @@ export function DashboardPage() {
     !rolesUsuario.has('ette') &&
     !rolesUsuario.has('etts') &&
     !rolesUsuario.has('administrador')
+  const esSoloEtte =
+    rolesUsuario.has('ette') &&
+    !rolesUsuario.has('etts') &&
+    !rolesUsuario.has('administrador')
 
   const { data: estadoData, isLoading, error } = useEstadoEntrega(dependenciaId)
   const conDocumentosPendientes = useModulo('documentos_pendientes')
@@ -72,6 +76,12 @@ export function DashboardPage() {
   // El portal del delegado no depende de la dependencia activa; se resuelve tras
   // llamar a todos los hooks para no romper su orden.
   if (esDelegado) return <AnexosEntidadPage perfil="delegado" />
+
+  // El Comité ETTE no edita anexos del jefe de dependencia: si selecciona un CC en
+  // el buscador superior, abre directamente su carpeta de solo lectura + observaciones.
+  if (esSoloEtte && dependenciaId) {
+    return <AnexosEntidadPage perfil="ette" abrirDependenciaActiva />
+  }
 
   // Si no hay una dependencia concreta seleccionada (visión global de admin / ETTS)
   if (!dependenciaId) {

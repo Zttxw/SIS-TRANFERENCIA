@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { useAuth } from '@/auth/hooks'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -82,6 +83,8 @@ function identidad(valor: string | IdentidadInterviniente | null | undefined): I
  * reflejando la presencia de registros.
  */
 export function ActaDatosForm({ acta, dependenciaId }: { acta: ActaTransferencia; dependenciaId: number }) {
+  const { tiene } = useAuth()
+  const puedeEditarActa = tiene('actas.generar')
   const cliente = useQueryClient()
   const {
     register,
@@ -130,11 +133,11 @@ export function ActaDatosForm({ acta, dependenciaId }: { acta: ActaTransferencia
 
   const entrega = identidad(acta.intervinientes?.titular_saliente)
   const recepcion = acta.intervinientes?.coordinador_ette
-  const bloqueada = !acta.editable
+  const bloqueada = !acta.editable || !puedeEditarActa
 
   return (
     <form onSubmit={handleSubmit(enviar)} className="space-y-4">
-      {bloqueada && (
+      {!acta.editable && (
         <p role="status" className="flex items-center gap-2 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
           <Lock className="h-4 w-4 shrink-0" />
           El acta ya tiene firmas sobre su versión vigente o la entrega fue suscrita: sus datos quedan fijos.

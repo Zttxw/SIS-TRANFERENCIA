@@ -9,6 +9,7 @@ use App\Modules\Auth\Services\CoordinacionEtte;
 use App\Modules\Gestion\Services\CongelamientoAgendaPendiente;
 use App\Modules\Organization\Models\Dependencia;
 use App\Modules\Transferencia\Models\Entrega;
+use App\Modules\Transferencia\Models\FirmaBorrador;
 use App\Support\Enums\AccionPlazo;
 use App\Support\Enums\EstadoEntrega;
 use App\Support\Http\ApiResponse;
@@ -110,10 +111,20 @@ class RevisionEntregaService
         });
     }
 
+    /** Mapa de clave de anexo observable → tipo_documento en firma_borradores. */
+    private const ANEXO_A_DOCUMENTO = [
+        'gestion' => 'anexo02',
+        'documento' => 'anexo02',
+        'acervo_fisico' => 'anexo03a',
+        'acervo_digital' => 'anexo03b',
+        'patrimonio' => 'anexo04',
+        'personal' => 'anexo05',
+        'nopatrimonial' => 'anexo06',
+    ];
+
     /**
      * Exige que la entrega del CC esté cerrada para revisión y aún sin suscribir:
-     * es el momento en que se registran o retiran las observaciones del
-     * coordinador y se designa la suplencia.
+     * es el momento en que se designa la suplencia.
      */
     public function exigirEnRevision(Dependencia $dependencia): Entrega
     {
@@ -127,6 +138,46 @@ class RevisionEntregaService
         }
 
         return $entrega;
+    }
+
+    /**
+     * Verifica que el centro de costo admita registrar o retirar observaciones:
+     * - Si la entrega está `en_revision`, se admite sobre cualquier anexo.
+     * - Si la entrega sigue en `borrador` (aún sin cerrar), se admite cuando el
+     *   responsable ya generó el PDF oficial (`FirmaBorrador`) de ese anexo (o al
+     *   retirar una observación ya registrada antes de suscribir).
+     * - Una vez suscrita el acta o remitida la entrega, queda bloqueado.
+     */
+    public function exigirObservable(Dependencia $dependencia, ?string $anexo = null): void
+    {
+        $entrega = Entrega::where('proceso_transferencia_id', $dependencia->proceso_transferencia_id)
+            ->where('dependencia_id', $dependencia->id)->lockForUpdate()->first();
+
+        $estado = $entrega?->estado ?? EstadoEntrega::BORRADOR;
+
+        if ($estado === EstadoEntrega::EN_REVISION) {
+            return;
+        }
+
+        if ($estado === EstadoEntrega::BORRADOR) {
+            if ($anexo === null) {
+                return;
+            }
+            $tipoDoc = self::ANEXO_A_DOCUMENTO[$anexo] ?? null;
+            $tienePdfGenerado = $tipoDoc !== null && FirmaBorrador::query()
+                ->where('proceso_transferencia_id', $dependencia->proceso_transferencia_id)
+                ->where('dependencia_id', $dependencia->id)
+                ->where('tipo_documento', $tipoDoc)
+                ->exists();
+
+            if ($tienePdfGenerado) {
+                return;
+            }
+
+            $this->conflicto('El responsable aún no genera el PDF de este anexo ni cierra la entrega para revisión y firma.');
+        }
+
+        $this->conflicto('La entrega ya no está en revisión (estado "'.$estado->etiqueta().'").');
     }
 
     /**

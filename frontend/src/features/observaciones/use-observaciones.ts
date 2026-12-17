@@ -17,6 +17,9 @@ function invalidar(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['observaciones'] })
   queryClient.invalidateQueries({ queryKey: ['transferencia-estado'] })
   queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+  queryClient.invalidateQueries({ queryKey: ['tablero'] })
+  queryClient.invalidateQueries({ queryKey: ['acta'] })
+  queryClient.invalidateQueries({ queryKey: ['firmaperu'] })
 }
 
 export function useRegistrarObservacion() {

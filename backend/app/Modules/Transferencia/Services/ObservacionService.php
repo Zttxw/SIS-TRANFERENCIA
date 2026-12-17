@@ -13,6 +13,8 @@ use App\Modules\NoPatrimonial\Models\BienNoPatrimonial;
 use App\Modules\Organization\Models\Dependencia;
 use App\Modules\Patrimonio\Models\BienPatrimonial;
 use App\Modules\Personal\Models\Personal;
+use App\Modules\Transferencia\Models\ActaTransferencia;
+use App\Modules\Transferencia\Models\FirmaBorrador;
 use App\Modules\Transferencia\Models\Observacion;
 use App\Support\Enums\EstadoObservacion;
 use App\Support\Enums\TipoAcervo;
@@ -131,7 +133,7 @@ class ObservacionService
         string $descripcion,
     ): Observacion {
         return DB::transaction(function () use ($dependencia, $anexo, $observable, $operador, $descripcion): Observacion {
-            $this->revision->exigirEnRevision($dependencia);
+            $this->revision->exigirObservable($dependencia, $anexo);
             $this->revision->exigirActaSinFirmas($dependencia, $operador);
             $ette = $this->coordinacion->firmanteDe($dependencia->id);
             if ($ette === null) {
@@ -153,6 +155,8 @@ class ObservacionService
                 'estado' => EstadoObservacion::REGISTRADA,
             ]);
 
+            $this->sincronizarPdfActaSiGenerado($dependencia, $operador);
+
             return $observacion->load(['autor', 'registradaPor', 'observable']);
         });
     }
@@ -164,8 +168,9 @@ class ObservacionService
     public function retirar(Observacion $observacion, User $operador): Observacion
     {
         return DB::transaction(function () use ($observacion, $operador): Observacion {
-            $this->revision->exigirEnRevision($observacion->dependencia);
-            $this->revision->exigirActaSinFirmas($observacion->dependencia, $operador);
+            $dependencia = $observacion->dependencia;
+            $this->revision->exigirObservable($dependencia);
+            $this->revision->exigirActaSinFirmas($dependencia, $operador);
 
             if ($observacion->estado !== EstadoObservacion::REGISTRADA) {
                 throw new HttpResponseException(ApiResponse::error('La observación ya fue retirada.', 409));
@@ -173,7 +178,37 @@ class ObservacionService
 
             $observacion->update(['estado' => EstadoObservacion::RETIRADA]);
 
+            $this->sincronizarPdfActaSiGenerado($dependencia, $operador);
+
             return $observacion->fresh(['autor', 'registradaPor', 'observable']);
         });
+    }
+
+    /**
+     * Si el Anexo 07 (Acta) ya tenía un PDF borrador generado (y aún sin firmas),
+     * lo regenera automáticamente para que consolide de inmediato las observaciones
+     * vigentes sin quedar desactualizado cuando opera el coordinador ETTE.
+     */
+    private function sincronizarPdfActaSiGenerado(Dependencia $dependencia, User $operador): void
+    {
+        $actaExiste = ActaTransferencia::query()
+            ->where('proceso_transferencia_id', $dependencia->proceso_transferencia_id)
+            ->where('dependencia_id', $dependencia->id)
+            ->exists();
+
+        if (! $actaExiste) {
+            return;
+        }
+
+        $borradorActaExiste = FirmaBorrador::query()
+            ->where('proceso_transferencia_id', $dependencia->proceso_transferencia_id)
+            ->where('dependencia_id', $dependencia->id)
+            ->where('tipo_documento', 'anexo07')
+            ->exists();
+
+        if ($borradorActaExiste) {
+            app(FirmaperuPdfService::class)->generarBorrador('anexo07', $dependencia->id, $operador);
+            app(FirmaperuRegistroService::class)->documento($operador, 'anexo07', $dependencia->id);
+        }
     }
 }

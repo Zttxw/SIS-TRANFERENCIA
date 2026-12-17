@@ -91,6 +91,17 @@ class FirmantesDocumento
             'Solo el responsable del centro de costo opera la revisión y la firma con el coordinador ETTE.');
     }
 
+    /**
+     * Las observaciones de revisión presencial (D-07) las puede registrar o retirar
+     * tanto el responsable del CC en su sesión como el firmante ETTE designado
+     * (coordinador vigente o titular ETTE en suplencia) desde su propia cuenta.
+     */
+    public function exigirOperadorOFirmanteEtte(User $usuario, int $dependenciaId): void
+    {
+        abort_unless($this->opera($usuario, $dependenciaId) || $this->firmaEttePropia($usuario, $dependenciaId), 403,
+            'Solo el responsable del centro de costo o el firmante ETTE asignado pueden registrar o retirar observaciones.');
+    }
+
     public function opera(User $usuario, int $dependenciaId): bool
     {
         return $usuario->activo && $usuario->tieneRol(Rol::RESPONSABLE_CENTRO_COSTO, $dependenciaId);

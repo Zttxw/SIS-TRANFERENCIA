@@ -37,8 +37,10 @@ export function ObservacionesAnexoPanel({ anexo, dependenciaId }: ObservacionesA
   const retirarMut = useRetirarObservacion()
 
   const observaciones = resp?.data ?? []
-  // Solo el responsable de este CC opera la revisión; el backend además exige que el acta no tenga firmas.
-  const puedeRegistrar = estado?.entrega?.estado === 'en_revision' && esResponsableDe(usuario?.roles ?? [], dependenciaId)
+  const esFirmanteEtte = Boolean(usuario?.id && estado?.firmante_ette?.id === usuario.id)
+  const operaRevision = esResponsableDe(usuario?.roles ?? [], dependenciaId) || esFirmanteEtte
+  const estadoEntrega = estado?.entrega?.estado ?? 'borrador'
+  const puedeRegistrar = estadoEntrega === 'en_revision' && operaRevision
 
   return (
     <Card className="border shadow-sm">
@@ -64,12 +66,16 @@ export function ObservacionesAnexoPanel({ anexo, dependenciaId }: ObservacionesA
           </div>
 
           <div className="flex items-center gap-2">
-            {puedeRegistrar && (
+            {puedeRegistrar ? (
               <Button size="sm" variant="outline" onClick={() => setModalAbierto(true)} className="gap-1.5 text-xs">
                 <Plus className="h-3.5 w-3.5" />
                 Registrar observación
               </Button>
-            )}
+            ) : operaRevision && estadoEntrega === 'borrador' ? (
+              <span className="rounded-md border border-dashed px-2.5 py-1 text-microdato text-muted-foreground">
+                Se habilita cuando el responsable cierra la entrega para revisión
+              </span>
+            ) : null}
             <Button
               variant="ghost"
               size="icon"

@@ -111,16 +111,18 @@ const PERMISOS_POR_ROL: Record<RolCodigo, readonly Permiso[]> = {
   [ROLES.Ette]: [
     PERMISOS.AccederPlataforma,
     PERMISOS.VerAnexos,
+    PERMISOS.RegistrarObservaciones,
     PERMISOS.VerExpediente,
     PERMISOS.VerReportes,
     PERMISOS.GestionarDelegados,
     PERMISOS.RecibirEntregaEtte,
   ],
-  // El coordinador consulta su CC y firma el lado ETTE desde su cuenta o en la
-  // sesión del responsable (la firma no depende de un permiso: la decide el backend).
+  // El coordinador consulta su CC, registra observaciones como constancia y firma
+  // el lado ETTE desde su cuenta o en la sesión del responsable.
   [ROLES.DelegadoEtte]: [
     PERMISOS.AccederPlataforma,
     PERMISOS.VerAnexos,
+    PERMISOS.RegistrarObservaciones,
     PERMISOS.VerExpediente,
   ],
 }

@@ -12,6 +12,7 @@ import {
 
 import { estaEnFirma, fueRemitida, type DependenciaSemaforoItem, type EstadoEntrega } from '@/types/transferencia'
 import type { TipoDocumentoFirma } from '@/features/firmaperu/firmaperu.types'
+import type { ClaveAnexoObservable } from '@/types/observaciones'
 import type { TonoCarpeta } from './CarpetaSvg'
 
 /** ¿El CC ya remitió su entrega? */
@@ -37,6 +38,8 @@ export interface AnexoArchivo {
   icono: LucideIcon
   /** Tipo para previsualizar/descargar el PDF oficial vía módulo de firma. */
   tipoFirma: TipoDocumentoFirma
+  /** Clave para registrar observaciones del coordinador ETTE sobre este anexo. */
+  claveObservacion?: ClaveAnexoObservable
   estado: EstadoAnexo
   detalle: string
 }
@@ -68,6 +71,7 @@ export function anexosDeLaDependencia(dep: DependenciaSemaforoItem): AnexoArchiv
       nombre: 'Informe de Gestión',
       icono: ClipboardList,
       tipoFirma: 'anexo02',
+      claveObservacion: 'gestion',
       estado: estadoRemision,
       detalle: 'Memoria, funciones, logros y dificultades',
     },
@@ -76,6 +80,7 @@ export function anexosDeLaDependencia(dep: DependenciaSemaforoItem): AnexoArchiv
       nombre: 'Acervo Documentario Físico',
       icono: Archive,
       tipoFirma: 'anexo03a',
+      claveObservacion: 'acervo_fisico',
       estado: estadoRemision,
       detalle: 'Archivadores, paquetes y cajas bajo custodia',
     },
@@ -84,6 +89,7 @@ export function anexosDeLaDependencia(dep: DependenciaSemaforoItem): AnexoArchiv
       nombre: 'Acervo Documentario Digital',
       icono: HardDrive,
       tipoFirma: 'anexo03b',
+      claveObservacion: 'acervo_digital',
       estado: estadoRemision,
       detalle: 'Documentos emitidos y recibidos en el SGD',
     },
@@ -92,6 +98,7 @@ export function anexosDeLaDependencia(dep: DependenciaSemaforoItem): AnexoArchiv
       nombre: 'Bienes Patrimoniales',
       icono: Package,
       tipoFirma: 'anexo04',
+      claveObservacion: 'patrimonio',
       estado:
         dep.patrimonio_total === 0
           ? 'informativo'
@@ -110,6 +117,7 @@ export function anexosDeLaDependencia(dep: DependenciaSemaforoItem): AnexoArchiv
       nombre: 'Personal a Cargo',
       icono: Users,
       tipoFirma: 'anexo05',
+      claveObservacion: 'personal',
       estado: estadoRemision,
       detalle: 'Relación de servidores y régimen laboral',
     },
@@ -118,6 +126,7 @@ export function anexosDeLaDependencia(dep: DependenciaSemaforoItem): AnexoArchiv
       nombre: 'Bienes No Patrimoniales',
       icono: PackageOpen,
       tipoFirma: 'anexo06',
+      claveObservacion: 'nopatrimonial',
       estado: estadoRemision,
       detalle: 'Activos no catalogados en SIGA',
     },

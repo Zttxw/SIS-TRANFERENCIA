@@ -149,17 +149,19 @@ enum Permiso: string
             Rol::ETTE => [
                 self::AccederPlataforma,
                 self::VerAnexos,
+                self::RegistrarObservaciones,
                 self::VerExpediente,
                 self::VerReportes,
                 self::GestionarDelegados,
                 self::RecibirEntregaEtte,
             ],
             // Coordinador ETTE: consulta los CC que tiene asignados (ámbito
-            // exacto por asignación). Firma el lado ETTE desde su cuenta o
-            // presencialmente en la sesión del responsable del CC.
+            // exacto por asignación), registra sus observaciones como constancia
+            // y firma el lado ETTE desde su cuenta o en la sesión del responsable.
             Rol::DELEGADO_ETTE => [
                 self::AccederPlataforma,
                 self::VerAnexos,
+                self::RegistrarObservaciones,
                 self::VerExpediente,
             ],
         };

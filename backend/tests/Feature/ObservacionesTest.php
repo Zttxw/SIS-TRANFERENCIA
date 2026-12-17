@@ -10,6 +10,7 @@ use App\Modules\Auth\Models\AsignacionRol;
 use App\Modules\Gestion\Models\InformeGestion;
 use App\Modules\Organization\Models\Dependencia;
 use App\Modules\Transferencia\Models\Entrega;
+use App\Modules\Transferencia\Models\FirmaBorrador;
 use App\Modules\Transferencia\Models\Observacion;
 use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Modules\Transferencia\Services\SuscripcionEntrega;
@@ -209,15 +210,30 @@ class ObservacionesTest extends TestCase
         $this->postJson('/api/observaciones', $this->payloadAnexo())->assertForbidden();
     }
 
-    public function test_coordinador_y_servidor_no_registran_desde_su_cuenta(): void
+    public function test_coordinador_asignado_registra_y_retira_desde_su_propia_cuenta_pero_servidor_no(): void
     {
         $this->entregaEn($this->hija, EstadoEntrega::EN_REVISION);
 
         $this->actuarComo(Rol::SERVIDOR, $this->hija);
         $this->postJson('/api/observaciones', $this->payloadAnexo())->assertForbidden();
 
-        Sanctum::actingAs($this->coordinador);
+        // Un coordinador asignado a otro CC tampoco puede observar este CC.
+        $otraDep = Dependencia::factory()->hijaDe($this->padre)->create();
+        $otroCoordinador = $this->usuarioCon(Rol::DELEGADO_ETTE, $otraDep);
+        Sanctum::actingAs($otroCoordinador);
         $this->postJson('/api/observaciones', $this->payloadAnexo())->assertForbidden();
+
+        // El coordinador asignado al CC sí registra y retira desde su propia cuenta.
+        Sanctum::actingAs($this->coordinador);
+        $res = $this->postJson('/api/observaciones', $this->payloadAnexo())
+            ->assertCreated()
+            ->assertJsonPath('data.autor_id', $this->coordinador->id)
+            ->assertJsonPath('data.registrada_por_id', $this->coordinador->id);
+
+        $obsId = $res->json('data.id');
+        $this->postJson("/api/observaciones/{$obsId}/retirar")
+            ->assertOk()
+            ->assertJsonPath('data.estado', EstadoObservacion::RETIRADA->value);
     }
 
     public function test_el_responsable_retira_la_observacion_durante_la_revision(): void
@@ -225,7 +241,7 @@ class ObservacionesTest extends TestCase
         $this->entregaEn($this->hija, EstadoEntrega::EN_REVISION);
         $observacion = $this->observacionDe($this->hija);
 
-        Sanctum::actingAs($this->coordinador);
+        $this->actuarComo(Rol::SERVIDOR, $this->hija);
         $this->postJson("/api/observaciones/{$observacion->id}/retirar")->assertForbidden();
 
         $this->actuarComo(Rol::RESPONSABLE_CENTRO_COSTO, $this->hija);
@@ -242,6 +258,31 @@ class ObservacionesTest extends TestCase
         $this->postJson("/api/observaciones/{$observacion->id}/retirar")->assertConflict();
 
         $this->assertSame(EstadoObservacion::REGISTRADA, $observacion->fresh()->estado);
+    }
+
+    public function test_coordinador_observa_anexo_con_pdf_generado_aun_antes_de_cerrar_entrega(): void
+    {
+        FirmaBorrador::create([
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->hija->id,
+            'tipo_documento' => 'anexo02',
+            'pdf_path' => 'firmaperu/generados/test-anexo02.pdf',
+            'pdf_sha256' => str_repeat('a', 64),
+            'contenido_sha256' => str_repeat('b', 64),
+            'generado_por' => $this->coordinador->id,
+            'generado_en' => now(),
+        ]);
+
+        Sanctum::actingAs($this->coordinador);
+        $res = $this->postJson('/api/observaciones', $this->payloadAnexo())
+            ->assertCreated()
+            ->assertJsonPath('data.anexo', 'gestion')
+            ->assertJsonPath('data.autor_id', $this->coordinador->id);
+
+        $obsId = $res->json('data.id');
+        $this->postJson("/api/observaciones/{$obsId}/retirar")
+            ->assertOk()
+            ->assertJsonPath('data.estado', EstadoObservacion::RETIRADA->value);
     }
 
     public function test_listado_de_observaciones_se_acota_al_ambito(): void

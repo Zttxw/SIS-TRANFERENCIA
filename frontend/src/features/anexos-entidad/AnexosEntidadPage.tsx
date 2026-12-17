@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
@@ -6,20 +7,27 @@ import {
   ChevronRight,
   Home,
   MessageSquareText,
+  Plus,
   RefreshCw,
   Search,
 } from 'lucide-react'
 
+import { esResponsableDe } from '@/auth/permisos'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { useConfirm } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
-import { useAuth } from '@/auth/hooks'
+import { useAuth, useDependenciaActiva } from '@/auth/hooks'
 import { useTableroOperativo } from '@/features/dashboard/use-dashboard'
+import { useEstadoEntrega } from '@/features/entregas/use-entregas'
 import { DocumentoFirmaDetalle } from '@/features/firmaperu/DocumentoFirmaDetalle'
-import { useObservaciones } from '@/features/observaciones/use-observaciones'
-import { ANEXOS_OBSERVABLES_CONFIG } from '@/types/observaciones'
+import { firmaperuService } from '@/features/firmaperu/firmaperu.service'
+import type { TipoDocumentoFirma } from '@/features/firmaperu/firmaperu.types'
+import { RegistrarObservacionDialog } from '@/features/observaciones/RegistrarObservacionDialog'
+import { useObservaciones, useRetirarObservacion } from '@/features/observaciones/use-observaciones'
+import { ANEXOS_OBSERVABLES_CONFIG, type ClaveAnexoObservable } from '@/types/observaciones'
 import { estaEnFirma, type DependenciaSemaforoItem } from '@/types/transferencia'
 
 import {
@@ -54,44 +62,53 @@ function perfilDe(roles: Set<string>): Perfil {
  * firma con el coordinador, gris = en preparación. Reutiliza el
  * tablero operativo.
  */
-export function AnexosEntidadPage({ perfil: perfilForzado }: { perfil?: Perfil } = {}) {
+export function AnexosEntidadPage({
+  perfil: perfilForzado,
+  abrirDependenciaActiva = false,
+}: {
+  perfil?: Perfil
+  abrirDependenciaActiva?: boolean
+} = {}) {
   const { usuario } = useAuth()
+  const { dependenciaId, setDependenciaId } = useDependenciaActiva()
   const { data, isLoading, error, refetch, isFetching } = useTableroOperativo()
 
   const [busqueda, setBusqueda] = useState('')
   const [soloRemitidas, setSoloRemitidas] = useState<'todas' | 'en_firma' | 'remitidas' | 'pendientes'>('todas')
-  const [abierta, setAbierta] = useState<DependenciaSemaforoItem | null>(null)
+  const [abiertaLocalId, setAbiertaLocalId] = useState<number | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
 
   const roles = new Set(usuario?.roles.map(({ rol }) => rol) ?? [])
   const perfil = perfilForzado ?? perfilDe(roles)
   const esDelegado = perfil === 'delegado'
 
-  // Abrir carpeta automáticamente si viene indicada en la URL (?dependenciaId=... o ?codigo=...)
+  // Abrir carpeta si viene en la URL (?dependenciaId=... o ?codigo=...), por selector activo de ETTE o clic local.
   const depParam = searchParams.get('dependenciaId') || searchParams.get('codigo')
 
-  useEffect(() => {
-    if (!depParam || !data?.dependencias || data.dependencias.length === 0) return
-    const match = data.dependencias.find(
-      (d) => String(d.id) === depParam || d.codigo.toLowerCase() === depParam.toLowerCase(),
-    )
-    if (match) {
-      setAbierta(match)
+  const abierta = useMemo<DependenciaSemaforoItem | null>(() => {
+    const deps = data?.dependencias
+    if (!deps?.length) return null
+    if (depParam) {
+      const porUrl = deps.find(
+        (d) => String(d.id) === depParam || d.codigo.toLowerCase() === depParam.toLowerCase(),
+      )
+      if (porUrl) return porUrl
     }
-  }, [data?.dependencias, depParam])
-
-  // Mantener 'abierta' sincronizada con datos actualizados
-  useEffect(() => {
-    if (abierta && data?.dependencias) {
-      const match = data.dependencias.find((d) => d.id === abierta.id)
-      if (match && match !== abierta) {
-        setAbierta(match)
-      }
+    if (abrirDependenciaActiva && dependenciaId) {
+      const porActiva = deps.find((d) => d.id === dependenciaId)
+      if (porActiva) return porActiva
     }
-  }, [data?.dependencias, abierta])
+    if (abiertaLocalId !== null) {
+      return deps.find((d) => d.id === abiertaLocalId) ?? null
+    }
+    return null
+  }, [data?.dependencias, depParam, abrirDependenciaActiva, dependenciaId, abiertaLocalId])
 
   const abrirCarpeta = (dep: DependenciaSemaforoItem) => {
-    setAbierta(dep)
+    setAbiertaLocalId(dep.id)
+    if (perfil === 'delegado' || perfil === 'ette') {
+      setDependenciaId(dep.id)
+    }
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('dependenciaId', String(dep.id))
@@ -100,7 +117,10 @@ export function AnexosEntidadPage({ perfil: perfilForzado }: { perfil?: Perfil }
   }
 
   const cerrarCarpeta = () => {
-    setAbierta(null)
+    setAbiertaLocalId(null)
+    if (abrirDependenciaActiva && usuario?.es_global) {
+      setDependenciaId(null)
+    }
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.delete('dependenciaId')
@@ -228,11 +248,10 @@ export function AnexosEntidadPage({ perfil: perfilForzado }: { perfil?: Perfil }
             <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-muted-foreground">
               {esDelegado ? (
                 <>
-                  Consulte los centros de costo que tiene asignados. La revisión y la firma se
-                  hacen presencialmente en la sesión del responsable del CC: allí se registran sus
-                  observaciones y usted firma con su certificado, lo que aprueba cada documento.
-                  Las <strong className="text-warning-fg">carpetas ámbar</strong> están en revisión y
-                  firma; las <strong className="text-success-fg">verdes ya remitieron</strong>.
+                  Consulte los centros de costo que tiene asignados. Al abrir una carpeta podrá ver y
+                  descargar cada PDF oficial y registrar sus observaciones de constancia para el Acta
+                  (Anexo 07). Las <strong className="text-warning-fg">carpetas ámbar</strong> están en
+                  revisión y firma; las <strong className="text-success-fg">verdes ya remitieron</strong>.
                 </>
               ) : (
                 <>
@@ -521,8 +540,8 @@ function TarjetaCarpeta({
 /**
  * Carpeta abierta: cabecera + anexos como hojas de papel SVG. Cada hoja reutiliza
  * `DocumentoFirmaDetalle` (previsualizar + descargar el PDF oficial, en modo solo
- * lectura) y muestra las observaciones del coordinador como constancia. Es solo
- * consulta: la revisión y la firma se hacen en la sesión del responsable.
+ * lectura) e integra el panel de observaciones del coordinador ETTE, que se
+ * consolidan automáticamente en el Anexo 07 (Acta de Transferencia).
  */
 function CarpetaAbierta({
   dependencia,
@@ -531,11 +550,61 @@ function CarpetaAbierta({
   dependencia: DependenciaSemaforoItem
   onCerrar: () => void
 }) {
+  const confirmar = useConfirm()
+  const { usuario } = useAuth()
+  const [modalObs, setModalObs] = useState<{ abierto: boolean; anexo?: ClaveAnexoObservable }>({
+    abierto: false,
+  })
+  const { data: estadoEntrega } = useEstadoEntrega(dependencia.id)
+  const retirarMut = useRetirarObservacion()
   const tono = tonoDeCarpeta(dependencia.estado_entrega)
   const remitida = estaRemitida(dependencia.estado_entrega)
   const anexos = anexosDeLaDependencia(dependencia)
-  const { data: obsResp } = useObservaciones({ dependencia_id: dependencia.id, estado: 'registrada', per_page: 100 })
+  const { data: obsResp, isLoading: cargandoObs } = useObservaciones({
+    dependencia_id: dependencia.id,
+    estado: 'registrada',
+    per_page: 100,
+  })
   const observaciones = obsResp?.data ?? []
+
+  const conteoObsPorAnexo = useMemo(() => {
+    const lista = obsResp?.data ?? []
+    const mapa = new Map<ClaveAnexoObservable, number>()
+    for (const obs of lista) {
+      mapa.set(obs.anexo, (mapa.get(obs.anexo) ?? 0) + 1)
+    }
+    return mapa
+  }, [obsResp?.data])
+
+  const estadoActual = estadoEntrega?.entrega?.estado ?? dependencia.estado_entrega
+  const firmanteEtte = estadoEntrega?.firmante_ette ?? null
+  const esFirmanteEtte = Boolean(usuario?.id && firmanteEtte?.id === usuario.id)
+
+  const TIPOS_OBSERVABLES: TipoDocumentoFirma[] = ['anexo02', 'anexo03a', 'anexo03b', 'anexo04', 'anexo05', 'anexo06']
+  const estadosPdf = useQueries({
+    queries: TIPOS_OBSERVABLES.map((tipo) => ({
+      queryKey: ['firmaperu', tipo, dependencia.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => firmaperuService.estado(tipo, dependencia.id, signal),
+      retry: false,
+      staleTime: 15000,
+    })),
+  })
+  const pdfGeneradoPorTipo = new Map<TipoDocumentoFirma, boolean>(
+    TIPOS_OBSERVABLES.map((tipo, idx) => [
+      tipo,
+      Boolean(estadosPdf[idx]?.data?.borrador_generado || estadosPdf[idx]?.data?.pdf_generado_vigente),
+    ]),
+  )
+  const hayAlgunPdfGenerado = [...pdfGeneradoPorTipo.values()].some(Boolean)
+
+  const operaEnCarpeta =
+    esResponsableDe(usuario?.roles ?? [], dependencia.id) ||
+    esFirmanteEtte ||
+    Boolean(usuario?.roles?.some((r) => r.rol === 'ette' || r.rol === 'delegado_ette'))
+  const autorizadoRegistrar =
+    Boolean(firmanteEtte) && (esResponsableDe(usuario?.roles ?? [], dependencia.id) || esFirmanteEtte)
+  const puedeRegistrarObs =
+    autorizadoRegistrar && (estadoActual === 'en_revision' || (estadoActual === 'borrador' && hayAlgunPdfGenerado))
 
   return (
     <Card
@@ -605,6 +674,7 @@ function CarpetaAbierta({
         {anexos.map((anexo) => {
           const estilo = ESTILO_ESTADO[anexo.estado]
           const folio = anexo.codigo.replace(/\D/g, '')
+          const obsAnexo = anexo.claveObservacion ? (conteoObsPorAnexo.get(anexo.claveObservacion) ?? 0) : 0
           return (
             <div
               key={anexo.codigo}
@@ -618,7 +688,15 @@ function CarpetaAbierta({
               <div className="flex min-w-0 flex-1 flex-col">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono text-mini font-bold text-muted-foreground">{anexo.codigo}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="font-mono text-mini font-bold text-muted-foreground">{anexo.codigo}</p>
+                      {obsAnexo > 0 && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-info-soft px-1.5 py-0.2 text-microdato font-semibold text-info-fg">
+                          <MessageSquareText className="h-2.5 w-2.5" />
+                          {obsAnexo}
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs font-semibold leading-tight text-foreground" title={anexo.nombre}>
                       {anexo.nombre}
                     </p>
@@ -643,7 +721,20 @@ function CarpetaAbierta({
                     dependenciaId={dependencia.id}
                     soloLectura
                   />
-
+                  {(estadoActual === 'en_revision' || (estadoActual === 'borrador' && pdfGeneradoPorTipo.get(anexo.tipoFirma))) &&
+                    autorizadoRegistrar &&
+                    anexo.claveObservacion && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setModalObs({ abierto: true, anexo: anexo.claveObservacion })}
+                      className="h-7 w-full gap-1.5 text-microdato cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Registrar observación
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>
@@ -651,27 +742,132 @@ function CarpetaAbierta({
         })}
       </div>
 
-      {/* Observaciones del coordinador: constancia para el acta. */}
-      {observaciones.length > 0 && (
-        <div className="space-y-2 border-t border-border p-4">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted-foreground">
-            <MessageSquareText className="h-3.5 w-3.5" />
-            Observaciones registradas ({observaciones.length})
-          </p>
-          <ul className="space-y-2">
-            {observaciones.map((obs) => (
-              <li key={obs.id} className="rounded-lg border bg-card p-3 text-xs">
-                <span className="font-semibold text-foreground">
-                  {ANEXOS_OBSERVABLES_CONFIG[obs.anexo]?.nombreCorto ?? obs.anexo}
-                </span>
-                <span className="text-muted-foreground"> · {obs.autor?.name}</span>
-                <p className="mt-1 whitespace-pre-wrap text-foreground">{obs.descripcion}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Panel fijo de Observaciones del coordinador ETTE dentro de la carpeta */}
+      <div className="border-t border-border bg-muted/15 p-4">
+        <div className="rounded-xl border border-border bg-card shadow-xs">
+          <div className="flex flex-col gap-3 border-b border-border/70 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-fg">
+                <MessageSquareText className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Observaciones del coordinador ETTE
+                  </h3>
+                  {observaciones.length > 0 && (
+                    <span className="rounded-full bg-info-soft px-2 py-0.5 text-microdato font-semibold text-info-fg">
+                      {observaciones.length}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Constancia de la revisión: no requieren subsanación y figuran en el acta (Anexo 07).
+                </p>
+                {firmanteEtte && (
+                  <p className="mt-0.5 text-microdato text-muted-foreground">
+                    Revisor ETTE designado:{' '}
+                    <span className="font-medium text-foreground">{firmanteEtte.nombre}</span>
+                    {firmanteEtte.en_calidad_de === 'titular_suplente'
+                      ? ' (titular ETTE en suplencia)'
+                      : ' (coordinador ETTE)'}
+                  </p>
+                )}
+              </div>
+            </div>
 
+            <div className="flex items-center gap-2 self-start sm:self-center">
+              {puedeRegistrarObs ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setModalObs({ abierto: true })}
+                  className="gap-1.5 text-xs cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Registrar observación
+                </Button>
+              ) : operaEnCarpeta && estadoActual === 'borrador' && !hayAlgunPdfGenerado ? (
+                <span className="rounded-md border border-dashed bg-background px-2.5 py-1 text-microdato text-muted-foreground">
+                  Disponible cuando el responsable genere los PDFs o cierre la entrega para revisión
+                </span>
+              ) : operaEnCarpeta && estadoActual === 'en_revision' && !firmanteEtte ? (
+                <span className="rounded-md border border-dashed bg-background px-2.5 py-1 text-microdato text-muted-foreground">
+                  Requiere coordinador ETTE asignado en este centro de costo
+                </span>
+              ) : operaEnCarpeta && estadoActual === 'en_revision' && firmanteEtte && !esFirmanteEtte ? (
+                <span className="rounded-md border border-dashed bg-background px-2.5 py-1 text-microdato text-muted-foreground">
+                  Solo la registra el revisor ETTE designado ({firmanteEtte.nombre}) o el responsable
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="p-4">
+            {cargandoObs ? (
+              <p className="py-5 text-center text-xs text-muted-foreground">
+                Cargando observaciones…
+              </p>
+            ) : observaciones.length === 0 ? (
+              <p className="rounded-lg border border-dashed py-5 text-center text-xs text-muted-foreground">
+                El coordinador no registró observaciones sobre los anexos de este centro de costo.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {observaciones.map((obs) => (
+                  <li key={obs.id} className="rounded-lg border bg-background p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-info-soft px-2 py-0.5 text-microdato font-semibold text-info-fg">
+                          {ANEXOS_OBSERVABLES_CONFIG[obs.anexo]?.nombreCorto ?? obs.anexo}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {obs.autor?.name}
+                          {obs.en_calidad_de === 'titular_suplente' ? ' (titular ETTE, suplente)' : ''} ·{' '}
+                          {new Date(obs.created_at).toLocaleDateString('es-PE')}
+                        </span>
+                      </div>
+                      {puedeRegistrarObs && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-microdato text-muted-foreground hover:text-destructive cursor-pointer"
+                          disabled={retirarMut.isPending}
+                          onClick={async () => {
+                            const ok = await confirmar({
+                              title: 'Retirar observación',
+                              description:
+                                'La observación dejará de figurar en el Anexo 07 (Acta). Solo puede hacerse antes de que se firme el acta.',
+                              confirmText: 'Retirar',
+                              variant: 'destructive',
+                            })
+                            if (ok) retirarMut.mutate(obs.id)
+                          }}
+                        >
+                          Retirar
+                        </Button>
+                      )}
+                    </div>
+                    <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-foreground">
+                      {obs.descripcion}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <RegistrarObservacionDialog
+        open={modalObs.abierto}
+        onClose={() => setModalObs({ abierto: false })}
+        dependenciaId={dependencia.id}
+        anexo={modalObs.anexo}
+        permitirCambiarAnexo
+      />
     </Card>
   )
 }
