@@ -107,11 +107,11 @@ class TransferenciaService
             ->groupBy('dependencia_id')
             ->pluck('total', 'dependencia_id');
 
-        // Bienes patrimoniales confirmados
+        // Bienes patrimoniales verificados (confirmados, no ubicados o con observación)
         $bienesConfirmados = BienPatrimonial::query()
             ->where('proceso_transferencia_id', $procesoId)
             ->whereIn('dependencia_id', $ids)
-            ->whereHas('verificacion', fn ($q) => $q->where('estado', EstadoVerificacionBien::CONFIRMADO->value))
+            ->whereHas('verificacion', fn ($q) => $q->where('estado', '!=', EstadoVerificacionBien::PENDIENTE->value))
             ->selectRaw('dependencia_id, count(*) as total')
             ->groupBy('dependencia_id')
             ->pluck('total', 'dependencia_id');
@@ -221,7 +221,7 @@ class TransferenciaService
             ->count();
         $bienesVerificados = BienPatrimonial::where('dependencia_id', $dependenciaId)
             ->where('proceso_transferencia_id', $procesoId)
-            ->whereHas('verificacion', fn ($q) => $q->where('estado', EstadoVerificacionBien::CONFIRMADO->value))
+            ->whereHas('verificacion', fn ($q) => $q->where('estado', '!=', EstadoVerificacionBien::PENDIENTE->value))
             ->count();
         $bienesPendientes = BienPatrimonial::where('dependencia_id', $dependenciaId)
             ->where('proceso_transferencia_id', $procesoId)
