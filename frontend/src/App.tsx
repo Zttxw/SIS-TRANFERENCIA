@@ -48,7 +48,10 @@ function App() {
   if (enMantenimiento) {
     return (
       <ErrorBoundary>
-        <MantenimientoPage onReintentar={verificarEstado} />
+        <MantenimientoPage
+          onReintentar={verificarEstado}
+          onAccesoAdmin={MANTENIMIENTO_FORZADO ? undefined : () => setEnMantenimiento(false)}
+        />
       </ErrorBoundary>
     )
   }

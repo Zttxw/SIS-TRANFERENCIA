@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 
 interface MantenimientoPageProps {
   onReintentar?: () => Promise<boolean>
+  onAccesoAdmin?: () => void
 }
 
 /**
@@ -13,7 +14,7 @@ interface MantenimientoPageProps {
  * (`php artisan down`, HTTP 503) o con `VITE_MANTENIMIENTO=true`, evitando que
  * los usuarios ingresen o registren información durante una actualización.
  */
-export function MantenimientoPage({ onReintentar }: MantenimientoPageProps) {
+export function MantenimientoPage({ onReintentar, onAccesoAdmin }: MantenimientoPageProps) {
   const [verificando, setVerificando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
 
@@ -122,6 +123,15 @@ export function MantenimientoPage({ onReintentar }: MantenimientoPageProps) {
       <p className="mt-6 text-center text-xs text-muted-foreground">
         Oficina de Tecnologías de la Información · OTI · Gestión 2023 - 2026
       </p>
+      {onAccesoAdmin && (
+        <button
+          type="button"
+          onClick={onAccesoAdmin}
+          className="mt-2 text-[11px] text-muted-foreground/70 underline-offset-4 hover:text-foreground hover:underline cursor-pointer"
+        >
+          Acceso administrador (OTI)
+        </button>
+      )}
     </div>
   )
 }
