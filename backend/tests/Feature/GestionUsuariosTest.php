@@ -175,6 +175,21 @@ class GestionUsuariosTest extends TestCase
         $this->assertDatabaseMissing('asignaciones_rol', ['id' => $asignacion->id]);
     }
 
+    public function test_revoca_rol_servidor_desde_el_panel(): void
+    {
+        $this->actuarComo(Rol::ADMINISTRADOR);
+        $cuenta = User::factory()->create();
+        $asignacion = AsignacionRol::factory()->rol(Rol::SERVIDOR)->create([
+            'user_id' => $cuenta->id,
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dependencia->id,
+        ]);
+
+        $this->deleteJson("/api/usuarios/roles/{$asignacion->id}")->assertOk();
+
+        $this->assertDatabaseMissing('asignaciones_rol', ['id' => $asignacion->id]);
+    }
+
     public function test_no_se_puede_revocar_un_rol_de_administrador(): void
     {
         $this->actuarComo(Rol::ADMINISTRADOR);

@@ -206,11 +206,9 @@ class GestionUsuariosService
 
     /**
      * Revoca una asignación de rol. Protecciones:
-     *  - Solo revoca roles asignables por este panel (nunca un administrador).
-     *  - Nunca deja al sistema sin administradores (no aplica aquí porque
-     *    administrador no es revocable, pero se documenta la invariante).
+     *  - Nunca revoca el rol `administrador` desde este panel.
      *
-     * @return bool true si se revocó; false si la asignación no existe o no es revocable.
+     * @return bool true si se revocó; false si la asignación no existe o es administrador.
      */
     public function revocarRol(int $asignacionId): bool
     {
@@ -222,7 +220,7 @@ class GestionUsuariosService
 
         $rol = $asignacion->rol instanceof Rol ? $asignacion->rol : Rol::tryFrom((string) $asignacion->rol);
 
-        if ($rol === null || ! in_array($rol, self::ROLES_ASIGNABLES, true)) {
+        if ($rol === null || $rol === Rol::ADMINISTRADOR) {
             return false;
         }
 
