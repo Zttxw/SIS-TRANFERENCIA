@@ -12,4 +12,5 @@ return [
     'ca_bundle' => env('FIRMAPERU_CA_BUNDLE'),
     'openssl_binary' => env('FIRMAPERU_OPENSSL_BINARY', 'openssl'),
     'stamp_image_path' => env('FIRMAPERU_STAMP_IMAGE', resource_path('images/firma-sello.png')),
+    'ette_stamp_image_path' => env('FIRMAPERU_ETTE_STAMP_IMAGE', resource_path('images/imagenFirma3rh.jpg')),
 ];

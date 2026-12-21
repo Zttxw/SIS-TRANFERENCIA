@@ -130,8 +130,11 @@ class FirmaperuSesionService
             $this->exigirVigente($sesion, 'pendiente');
             $descarga = Str::random(64);
             $subida = Str::random(64);
-            $stampPath = (string) config('firmaperu.stamp_image_path', resource_path('images/firma-sello.png'));
-            $imageToStamp = file_exists($stampPath) ? $this->url('sello.png') : '';
+            $ladoSello = $sesion->lado->value;
+            $stampPath = (string) ($ladoSello === LadoFirma::ETTE->value
+                ? config('firmaperu.ette_stamp_image_path', resource_path('images/imagenFirma3rh.jpg'))
+                : config('firmaperu.stamp_image_path', resource_path('images/firma-sello.png')));
+            $imageToStamp = file_exists($stampPath) ? $this->url('sello.png?lado='.$ladoSello) : '';
             $parametros = [
                 'signatureFormat' => 'PAdES', 'signatureLevel' => 'B', 'signaturePackaging' => 'enveloped',
                 'documentToSign' => $this->url('documento/'.$descarga),

@@ -173,13 +173,16 @@ class FirmaperuController extends Controller
     /**
      * Sello / gráfico institucional oficial que estampa Firma Perú en el PDF.
      */
-    public function sello(): BinaryFileResponse
+    public function sello(Request $request): BinaryFileResponse
     {
-        $ruta = (string) config('firmaperu.stamp_image_path', resource_path('images/firma-sello.png'));
+        $lado = $request->validate(['lado' => 'sometimes|in:entidad,ette'])['lado'] ?? 'entidad';
+        $ruta = (string) ($lado === 'ette'
+            ? config('firmaperu.ette_stamp_image_path', resource_path('images/imagenFirma3rh.jpg'))
+            : config('firmaperu.stamp_image_path', resource_path('images/firma-sello.png')));
         abort_unless(file_exists($ruta), 404, 'Sello institucional de firma no encontrado.');
 
         return response()->file($ruta, [
-            'Content-Type' => 'image/png',
+            'Content-Type' => strtolower(pathinfo($ruta, PATHINFO_EXTENSION)) === 'jpg' ? 'image/jpeg' : 'image/png',
             'Cache-Control' => 'public, max-age=86400',
         ]);
     }
