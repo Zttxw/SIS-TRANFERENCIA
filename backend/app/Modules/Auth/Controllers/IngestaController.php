@@ -19,6 +19,13 @@ class IngestaController extends Controller
 
     public function ejecutar(string $fuente): JsonResponse
     {
+        if ($fuente === 'siga') {
+            return ApiResponse::error(
+                'La ingesta directa desde SIGA está deshabilitada: el padrón patrimonial se sincroniza únicamente desde el Excel oficial de Patrimonio.',
+                409,
+            );
+        }
+
         $clave = 'ingesta:'.$fuente;
         $estado = Cache::get($clave);
         if (in_array($estado['estado'] ?? null, ['pendiente', 'ejecutando'], true)) {

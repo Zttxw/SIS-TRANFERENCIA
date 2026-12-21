@@ -40,17 +40,17 @@ class IngestaControllerTest extends TestCase
         Sanctum::actingAs($usuario);
     }
 
-    public function test_administrador_programa_cada_fuente_sin_ejecutarla_en_la_peticion(): void
+    public function test_administrador_programa_sgd_y_siga_queda_deshabilitado(): void
     {
         $this->administrador();
 
         $this->postJson('/api/ingestas/sgd')->assertStatus(202)->assertJsonPath('data.estado', 'pendiente');
-        $this->postJson('/api/ingestas/siga')->assertStatus(202)->assertJsonPath('data.estado', 'pendiente');
+        $this->postJson('/api/ingestas/siga')->assertStatus(409);
         $this->getJson('/api/ingestas/sgd')->assertOk()->assertJsonPath('data.estado', 'pendiente');
 
-        Queue::assertPushed(EjecutarIngesta::class, 2);
+        Queue::assertPushed(EjecutarIngesta::class, 1);
         $this->postJson('/api/ingestas/sgd')->assertStatus(409);
-        Queue::assertPushed(EjecutarIngesta::class, 2);
+        Queue::assertPushed(EjecutarIngesta::class, 1);
     }
 
     public function test_usuario_sin_permiso_no_puede_programar_ingestas(): void

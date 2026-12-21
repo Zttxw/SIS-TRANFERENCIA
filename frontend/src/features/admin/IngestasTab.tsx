@@ -12,7 +12,19 @@ import type { ApiSuccess } from '@/types/api'
 type Fuente = 'sgd' | 'siga'
 type Estado = { estado: 'sin_ejecutar' | 'pendiente' | 'ejecutando' | 'completada' | 'fallida'; inicio?: string; fin?: string; resultado?: string }
 
-function IngestaCard({ fuente, nombre, descripcion }: { fuente: Fuente; nombre: string; descripcion: string }) {
+function IngestaCard({
+  fuente,
+  nombre,
+  descripcion,
+  deshabilitada = false,
+  motivoDeshabilitada,
+}: {
+  fuente: Fuente
+  nombre: string
+  descripcion: string
+  deshabilitada?: boolean
+  motivoDeshabilitada?: string
+}) {
   const confirmar = useConfirm()
   const queryClient = useQueryClient()
   const [solicitando, setSolicitando] = useState(false)
@@ -50,8 +62,13 @@ function IngestaCard({ fuente, nombre, descripcion }: { fuente: Fuente; nombre: 
         <p>Estado: <strong>{data?.estado?.replace('_', ' ') ?? (isLoading ? 'Consultando…' : 'Sin información')}</strong></p>
         {data?.fin && <p>Última finalización: {new Date(data.fin).toLocaleString('es-PE')}</p>}
         {data?.resultado && <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-muted p-3 text-xs">{data.resultado}</pre>}
-        <Button onClick={iniciar} disabled={isLoading || enCurso || solicitando}>
-          {enCurso ? 'Ingesta en curso…' : `Ingestar ${nombre}`}
+        {deshabilitada && motivoDeshabilitada && (
+          <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+            {motivoDeshabilitada}
+          </p>
+        )}
+        <Button onClick={iniciar} disabled={deshabilitada || isLoading || enCurso || solicitando}>
+          {deshabilitada ? 'Deshabilitado (uso de Excel oficial)' : enCurso ? 'Ingesta en curso…' : `Ingestar ${nombre}`}
         </Button>
       </CardContent>
     </Card>
@@ -62,7 +79,13 @@ export function IngestasTab() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <IngestaCard fuente="sgd" nombre="SGD" descripcion="Actualiza estructura, servidores, personal, catálogos y documentos." />
-      <IngestaCard fuente="siga" nombre="SIGA" descripcion="Actualiza los bienes patrimoniales del Anexo 04." />
+      <IngestaCard
+        fuente="siga"
+        nombre="SIGA"
+        descripcion="Actualiza los bienes patrimoniales del Anexo 04."
+        deshabilitada
+        motivoDeshabilitada="Deshabilitado para evitar sobrescribir el padrón cargado desde el Excel oficial de Patrimonio."
+      />
     </div>
   )
 }
