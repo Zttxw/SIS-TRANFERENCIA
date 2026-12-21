@@ -46,13 +46,13 @@ class PdfService
     public function binario(string $vista, array $datos, string $tamano = 'a4', string $orientacion = 'portrait'): string
     {
         $limiteAnterior = ini_get('memory_limit');
-        $series = array_sum(array_map(
-            static fn (array $grupo): int => count($grupo['series'] ?? []),
+        $filas = array_sum(array_map(
+            static fn (array $grupo): int => count($grupo['series'] ?? $grupo['bienes'] ?? []),
             $datos['grupos'] ?? [],
         ));
         $memoriaObjetivoMb = match (true) {
-            $vista === 'pdf.anexo03' && $series >= 2500 => 3072,
-            $vista === 'pdf.anexo03' && $series >= 1000 => 1536,
+            in_array($vista, ['pdf.anexo03', 'pdf.anexo04'], true) && $filas >= 2500 => 3072,
+            in_array($vista, ['pdf.anexo03', 'pdf.anexo04'], true) && $filas >= 1000 => 1536,
             default => 0,
         };
         $ampliarMemoria = $memoriaObjetivoMb > 0
