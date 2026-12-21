@@ -165,6 +165,7 @@ class ActaTransferenciaTest extends TestCase
         $this->usuario(Rol::DELEGADO_ETTE, 'Coordinadora Asignada');
         $this->assertSame('Coordinadora Asignada', $this->datosPdf()['recepcion']['nombre']);
         $this->assertSame('Coordinador acreditado por el ETTE', $this->datosPdf()['recepcion']['calidad']);
+        $this->assertSame('Equipo de Transferencia del Titular Entrante (ETTE)', $this->datosPdf()['recepcion']['cargo']);
 
         $titular = $this->usuario(Rol::ETTE, 'Titular Suplente');
         $this->entregaEn($this->dep)->update([
@@ -173,7 +174,7 @@ class ActaTransferenciaTest extends TestCase
         ]);
 
         $recepcion = $this->datosPdf()['recepcion'];
-        $this->assertSame(['Titular Suplente', CalidadEtte::TITULAR_SUPLENTE->etiqueta()], [$recepcion['nombre'], $recepcion['calidad']]);
+        $this->assertSame(['Titular Suplente', CalidadEtte::TITULAR_SUPLENTE->etiqueta(), 'Equipo de Transferencia del Titular Entrante (ETTE)'], [$recepcion['nombre'], $recepcion['calidad'], $recepcion['cargo']]);
     }
 
     public function test_la_seccion_iv_recoge_las_observaciones_vigentes_del_coordinador(): void

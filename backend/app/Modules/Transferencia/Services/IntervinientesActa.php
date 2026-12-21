@@ -58,13 +58,19 @@ class IntervinientesActa
             : $calidad->etiqueta();
     }
 
+    /**
+     * Cargo/condición de quien recibe y verifica por el ETTE: no usa su cargo
+     * en la entidad, sino su condición dentro del equipo entrante.
+     */
+    public const CARGO_POR_DEFECTO_ETTE = 'Equipo de Transferencia del Titular Entrante (ETTE)';
+
     /** @return array{nombre: string, dni: string, cargo: string, calidad: string} */
     private function identidad(User $usuario, CalidadEtte $calidad): array
     {
         return [
             'nombre' => (string) $usuario->name,
             'dni' => (string) $usuario->dni,
-            'cargo' => (string) ($usuario->servidor?->cargo ?? ''),
+            'cargo' => self::CARGO_POR_DEFECTO_ETTE,
             'calidad' => self::calidad($calidad),
         ];
     }
