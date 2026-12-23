@@ -4,15 +4,19 @@ declare(strict_types=1);
 
 namespace App\Modules\Reportes\Services;
 
+use App\Modules\Acervo\Models\AcervoDocumental;
+use App\Modules\Gestion\Models\InformeGestion;
+use App\Modules\NoPatrimonial\Models\BienNoPatrimonial;
 use App\Modules\Organization\Models\Dependencia;
+use App\Modules\Personal\Models\Personal;
 use App\Modules\Transferencia\Models\DocumentoFirma;
-use App\Modules\Transferencia\Models\FirmaBorrador;
 use App\Modules\Transferencia\Models\FirmaSesion;
 use App\Modules\Transferencia\Models\Observacion;
 use App\Modules\Transferencia\Models\ProcesoTransferencia;
 use App\Modules\Transferencia\Services\TransferenciaService;
 use App\Support\Enums\EstadoEntrega;
 use App\Support\Enums\EstadoObservacion;
+use App\Support\Enums\TipoAcervo;
 use Illuminate\Support\Carbon;
 
 /**
@@ -44,15 +48,6 @@ class ReportesService
 
         $depIds = array_column($tablero['dependencias'] ?? [], 'id');
 
-        // Pre-cargar en lote borradores oficiales generados en "PDF y firma"
-        $borradores = FirmaBorrador::query()
-            ->where('proceso_transferencia_id', $procesoId)
-            ->whereIn('dependencia_id', $depIds)
-            ->get(['dependencia_id', 'tipo_documento'])
-            ->groupBy('dependencia_id')
-            ->map(fn ($items) => $items->pluck('tipo_documento')->flip()->all())
-            ->all();
-
         // Pre-cargar en lote firmas digitales suscritas
         $firmadas = FirmaSesion::query()
             ->where('proceso_transferencia_id', $procesoId)
@@ -72,7 +67,80 @@ class ReportesService
             ->map(fn ($items) => $items->pluck('tipo_documento')->flip()->all())
             ->all();
 
-        $resolverEstadoAnexo = function (int $depId, string $tipo) use ($borradores, $firmadas, $documentosFirmados): string {
+        // Pre-cargar presencia real de contenido en cada anexo (evita marcar «Sí» si el PDF se generó vacío).
+        $informesConContenido = InformeGestion::query()
+            ->where('proceso_transferencia_id', $procesoId)
+            ->whereIn('dependencia_id', $depIds)
+            ->get(['dependencia_id', 'estado', 'funciones', 'logros_items'])
+            ->filter(fn (InformeGestion $i): bool => $i->estado === 'completado' || $i->tieneSeccionesObligatorias())
+            ->pluck('dependencia_id')
+            ->flip()
+            ->all();
+
+        $acervoFisicoConDatos = AcervoDocumental::query()
+            ->where('proceso_transferencia_id', $procesoId)
+            ->whereIn('dependencia_id', $depIds)
+            ->where('tipo', TipoAcervo::FISICO->value)
+            ->distinct()
+            ->pluck('dependencia_id')
+            ->flip()
+            ->all();
+
+        $acervoDigitalConDatos = AcervoDocumental::query()
+            ->where('proceso_transferencia_id', $procesoId)
+            ->whereIn('dependencia_id', $depIds)
+            ->where('tipo', TipoAcervo::DIGITAL->value)
+            ->distinct()
+            ->pluck('dependencia_id')
+            ->flip()
+            ->all();
+
+        $personalConDatos = Personal::query()
+            ->where('proceso_transferencia_id', $procesoId)
+            ->whereIn('dependencia_id', $depIds)
+            ->distinct()
+            ->pluck('dependencia_id')
+            ->flip()
+            ->all();
+
+        $noPatrimonialConDatos = BienNoPatrimonial::query()
+            ->where('proceso_transferencia_id', $procesoId)
+            ->whereIn('dependencia_id', $depIds)
+            ->distinct()
+            ->pluck('dependencia_id')
+            ->flip()
+            ->all();
+
+        $patrimonioCompletoPorDep = [];
+        foreach ($tablero['dependencias'] ?? [] as $depItem) {
+            $idItem = (int) ($depItem['id'] ?? 0);
+            $totPat = (int) ($depItem['patrimonio_total'] ?? 0);
+            $confPat = (int) ($depItem['patrimonio_confirmados'] ?? 0);
+            if ($totPat > 0 && $confPat >= $totPat) {
+                $patrimonioCompletoPorDep[$idItem] = true;
+            }
+        }
+
+        $tieneContenidoReal = function (int $depId, string $tipo) use (
+            $informesConContenido,
+            $acervoFisicoConDatos,
+            $acervoDigitalConDatos,
+            $patrimonioCompletoPorDep,
+            $personalConDatos,
+            $noPatrimonialConDatos,
+        ): bool {
+            return match ($tipo) {
+                'anexo02' => isset($informesConContenido[$depId]),
+                'anexo03a' => isset($acervoFisicoConDatos[$depId]),
+                'anexo03b' => isset($acervoDigitalConDatos[$depId]),
+                'anexo04' => isset($patrimonioCompletoPorDep[$depId]),
+                'anexo05' => isset($personalConDatos[$depId]),
+                'anexo06' => isset($noPatrimonialConDatos[$depId]),
+                default => false,
+            };
+        };
+
+        $resolverEstadoAnexo = function (int $depId, string $tipo) use ($firmadas, $documentosFirmados, $tieneContenidoReal): string {
             // 1. Si el documento está suscrito o formalizado => 'firmado' (Entregado).
             if (
                 isset($firmadas[$depId][$tipo])
@@ -81,12 +149,12 @@ class ReportesService
                 return 'firmado';
             }
 
-            // 2. Si se generó el PDF oficial en "PDF y firma" => 'generado' (Sí / Avance)
-            if (isset($borradores[$depId][$tipo])) {
+            // 2. Si el anexo tiene información real registrada/verificada => 'generado' (Sí / Avance)
+            if ($tieneContenidoReal($depId, $tipo)) {
                 return 'generado';
             }
 
-            // 3. Documento no generado aún => 'no_generado' (—)
+            // 3. Anexo vacío (aunque se haya generado un PDF en blanco) => 'no_generado' (—)
             return 'no_generado';
         };
 

@@ -86,6 +86,28 @@ class ReportesTest extends TestCase
         $r->assertJsonStructure(['data' => ['generado_en', 'metricas', 'filas']]);
     }
 
+    public function test_matriz_no_marca_anexo02_como_completado_si_el_pdf_se_genero_vacio(): void
+    {
+        $this->actuar(Rol::ETTS);
+        InformeGestion::create([
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dep->id,
+            'estado' => 'borrador',
+        ]);
+        FirmaBorrador::create([
+            'proceso_transferencia_id' => $this->proceso->id,
+            'dependencia_id' => $this->dep->id,
+            'tipo_documento' => 'anexo02',
+            'pdf_path' => 'firmaperu/borradores/vacio.pdf',
+            'pdf_sha256' => str_repeat('b', 64),
+            'generado_en' => now(),
+        ]);
+
+        $this->getJson('/api/reportes/matriz-anexos')
+            ->assertOk()
+            ->assertJsonPath('data.filas.0.anexo_02', 'no_generado');
+    }
+
     public function test_conciliacion_patrimonial_solo_lista_dependencias_con_bienes(): void
     {
         $this->actuar(Rol::ETTS);
