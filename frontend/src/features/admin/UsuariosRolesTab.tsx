@@ -1,5 +1,5 @@
 import { useDeferredValue, useState } from 'react'
-import { KeyRound, ShieldPlus, UserPlus, X } from 'lucide-react'
+import { KeyRound, Pencil, ShieldPlus, UserPlus, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -13,6 +13,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { listarDependencias } from '@/features/organization/dependencias.service'
 import { useQuery } from '@tanstack/react-query'
 import {
+  useActualizarUsuario,
   useAsignarRol,
   useCrearExterno,
   useRestablecerPassword,
@@ -37,6 +38,7 @@ export function UsuariosRolesTab() {
   const buscarDiferido = useDeferredValue(buscar)
   const [pagina, setPagina] = useState(1)
   const [altaAbierta, setAltaAbierta] = useState(false)
+  const [cuentaEditar, setCuentaEditar] = useState<CuentaUsuario | null>(null)
   const [cuentaRoles, setCuentaRoles] = useState<CuentaUsuario | null>(null)
   const [cuentaPassword, setCuentaPassword] = useState<CuentaUsuario | null>(null)
 
@@ -139,6 +141,15 @@ export function UsuariosRolesTab() {
                           variant="ghost"
                           size="sm"
                           className="h-8 gap-1.5 text-xs"
+                          onClick={() => setCuentaEditar(cuenta)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 gap-1.5 text-xs"
                           onClick={() => setCuentaPassword(cuenta)}
                         >
                           <KeyRound className="h-3.5 w-3.5" />
@@ -178,6 +189,11 @@ export function UsuariosRolesTab() {
         open={altaAbierta}
         onClose={() => setAltaAbierta(false)}
       />
+      <EditarUsuarioDialog
+        key={cuentaEditar?.id ?? 'editar-cerrado'}
+        cuenta={cuentaEditar}
+        onClose={() => setCuentaEditar(null)}
+      />
       <GestionRolesDialog
         cuenta={cuentaRoles}
         onClose={() => setCuentaRoles(null)}
@@ -187,6 +203,95 @@ export function UsuariosRolesTab() {
         onClose={() => setCuentaPassword(null)}
       />
     </div>
+  )
+}
+
+function EditarUsuarioDialog({
+  cuenta,
+  onClose,
+}: {
+  cuenta: CuentaUsuario | null
+  onClose: () => void
+}) {
+  const actualizar = useActualizarUsuario()
+  const [dni, setDni] = useState(cuenta?.dni ?? '')
+  const [name, setName] = useState(cuenta?.name ?? '')
+  const [email, setEmail] = useState(cuenta?.email ?? '')
+
+  const cerrar = () => {
+    if (actualizar.isPending) return
+    actualizar.reset()
+    onClose()
+  }
+
+  const valido = /^[0-9]{8,15}$/.test(dni.trim()) && name.trim().length > 0
+
+  return (
+    <Dialog
+      open={cuenta !== null}
+      onClose={cerrar}
+      title={cuenta ? `Editar datos de ${cuenta.name}` : 'Editar usuario'}
+    >
+      {cuenta && (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!valido) return
+            actualizar.mutate(
+              {
+                userId: cuenta.id,
+                dni: dni.trim(),
+                name: name.trim(),
+                email: email.trim() || null,
+              },
+              { onSuccess: cerrar },
+            )
+          }}
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-dni">DNI</Label>
+            <Input
+              id="edit-dni"
+              value={dni}
+              onChange={(event) => setDni(event.target.value)}
+              placeholder="8 a 15 dígitos"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-nombre">Nombres y apellidos</Label>
+            <Input
+              id="edit-nombre"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Nombre completo"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="edit-email">Correo (opcional)</Label>
+            <Input
+              id="edit-email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={cerrar}
+              disabled={actualizar.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={!valido} loading={actualizar.isPending}>
+              Guardar cambios
+            </Button>
+          </div>
+        </form>
+      )}
+    </Dialog>
   )
 }
 

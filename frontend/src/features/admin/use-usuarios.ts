@@ -40,6 +40,28 @@ export function useCrearExterno() {
   })
 }
 
+export function useActualizarUsuario() {
+  const cliente = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      userId,
+      dni,
+      name,
+      email,
+    }: {
+      userId: number
+      dni: string
+      name: string
+      email?: string | null
+    }) => usuariosService.actualizar(userId, { dni, name, email }),
+    onSuccess: async () => {
+      await cliente.invalidateQueries({ queryKey: [USUARIOS_QUERY_KEY] })
+      toast.success('Datos del usuario actualizados.')
+    },
+    onError: (error) => notificarError(error),
+  })
+}
+
 export function useAsignarRol() {
   const cliente = useQueryClient()
   return useMutation({

@@ -10,6 +10,7 @@ use App\Modules\Auth\Services\GestionUsuariosService;
 use App\Support\Http\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Administración de cuentas y roles institucionales (permiso roles.gestionar).
@@ -89,6 +90,22 @@ class GestionUsuariosController extends Controller
             'Rol asignado a la cuenta.',
             201,
         );
+    }
+
+    /**
+     * Actualiza los datos básicos (DNI, nombre y correo) de una cuenta.
+     */
+    public function actualizar(Request $request, User $user): JsonResponse
+    {
+        $datos = $request->validate([
+            'dni' => ['required', 'string', 'regex:/^[0-9]{8,15}$/', Rule::unique('users', 'dni')->ignore($user->id)],
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['nullable', 'email', 'max:255'],
+        ]);
+
+        $actualizado = $this->usuarios->actualizar($user, $datos);
+
+        return ApiResponse::success($actualizado, 'Datos de la cuenta actualizados.');
     }
 
     /**

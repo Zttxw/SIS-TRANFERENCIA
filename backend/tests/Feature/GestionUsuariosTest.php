@@ -190,6 +190,26 @@ class GestionUsuariosTest extends TestCase
         $this->assertDatabaseMissing('asignaciones_rol', ['id' => $asignacion->id]);
     }
 
+    public function test_el_administrador_edita_dni_nombre_y_correo_de_una_cuenta(): void
+    {
+        $this->actuarComo(Rol::ADMINISTRADOR);
+        $otra = User::factory()->create(['dni' => '70111222']);
+        $cuenta = User::factory()->create(['dni' => '70333444', 'name' => 'Auki Rodolfo']);
+
+        $this->putJson("/api/usuarios/{$cuenta->id}", [
+            'dni' => '70111222',
+            'name' => 'Auki Rodolfo Quispe',
+        ])->assertStatus(422)->assertJsonValidationErrors('dni');
+
+        $this->putJson("/api/usuarios/{$cuenta->id}", [
+            'dni' => '70333444',
+            'name' => 'Auki Rodolfo Quispe',
+            'email' => 'auki@munisanjeronimo.gob.pe',
+        ])->assertOk()
+            ->assertJsonPath('data.name', 'Auki Rodolfo Quispe')
+            ->assertJsonPath('data.email', 'auki@munisanjeronimo.gob.pe');
+    }
+
     public function test_no_se_puede_revocar_un_rol_de_administrador(): void
     {
         $this->actuarComo(Rol::ADMINISTRADOR);

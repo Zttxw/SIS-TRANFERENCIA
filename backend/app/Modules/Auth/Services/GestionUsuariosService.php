@@ -183,6 +183,38 @@ class GestionUsuariosService
     }
 
     /**
+     * Actualiza DNI, nombre y correo de una cuenta existente y registra auditoría.
+     *
+     * @param  array{dni: string, name: string, email?: ?string}  $datos
+     */
+    public function actualizar(User $usuario, array $datos): User
+    {
+        return DB::transaction(function () use ($usuario, $datos): User {
+            $anteriores = $usuario->only(['dni', 'name', 'email']);
+
+            $usuario->forceFill([
+                'dni' => trim($datos['dni']),
+                'name' => trim($datos['name']),
+                'email' => isset($datos['email']) && trim((string) $datos['email']) !== ''
+                    ? trim((string) $datos['email'])
+                    : null,
+            ])->save();
+
+            MovimientoAuditoria::create([
+                'auditable_type' => $usuario->getMorphClass(),
+                'auditable_id' => $usuario->id,
+                'user_id' => auth()->id(),
+                'evento' => 'cuenta_actualizada',
+                'valores_anteriores' => $anteriores,
+                'valores_nuevos' => $usuario->only(['dni', 'name', 'email']),
+                'ip' => request()->ip(),
+            ]);
+
+            return $usuario->fresh();
+        });
+    }
+
+    /**
      * Sustituye la credencial de acceso, revoca todas las sesiones y deja una
      * constancia sin incluir hashes ni contraseñas en la bitácora.
      */
