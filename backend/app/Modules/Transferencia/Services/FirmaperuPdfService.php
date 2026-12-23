@@ -61,8 +61,12 @@ class FirmaperuPdfService
             $dependenciaId === null
                 ? ProcesoTransferencia::whereKey($procesoId)->lockForUpdate()->firstOrFail()
                 : Dependencia::whereKey($dependenciaId)->lockForUpdate()->firstOrFail();
-            $rutaAnterior = FirmaBorrador::where('proceso_transferencia_id', $procesoId)
-                ->where('dependencia_id', $dependenciaId)->where('tipo_documento', $tipo)->value('pdf_path');
+            $actual = FirmaBorrador::where('proceso_transferencia_id', $procesoId)
+                ->where('dependencia_id', $dependenciaId)->where('tipo_documento', $tipo)->first();
+            if ($actual && $this->generadoVigente($actual, $tipo, $dependenciaId, $usuario)) {
+                return $actual;
+            }
+            $rutaAnterior = $actual?->pdf_path;
             $captura = $this->capturar($tipo, $dependenciaId, $usuario);
             $sha256 = hash('sha256', $captura['pdf']);
             $ruta = 'firmaperu/generados/'.$procesoId.'/'.($dependenciaId ?? 'institucional').'/'.$tipo.'/'.$sha256.'.pdf';
